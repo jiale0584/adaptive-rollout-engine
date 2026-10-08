@@ -17,12 +17,12 @@ Implemented:
 3. Rehydratable repository, conversation, and runtime checkpoints across independent sandboxes.
 4. Fixed stateful branching from one checkpoint into independent continuations.
 5. Counterfactual Prefix Value Dataset collection and checkpoint-level value aggregation.
+6. Prefix-only feature extraction, constant/logistic/LLM-critic estimators, and grouped evaluation.
 
 The prior local Ansible baseline and two fixed branches each received rollout and pristine-regrade reward `1.0`. These are local experiment results, not a broad benchmark claim. Raw runs are intentionally excluded from Git because they contain large trajectories, sandbox artifacts, and local paths.
 
 Not implemented yet:
 
-- Prefix Value Estimator training and calibration metrics
 - Adaptive rollout controller
 - Failure Localization and Counterfactual Recovery
 
@@ -35,6 +35,9 @@ Not implemented yet:
 - `runner.py`: rollout, fixed branching, pristine regrade, and reusable continuation execution.
 - `ingest.py`: normalizes Harbor artifacts into run records.
 - `dataset.py`: batch continuation collector, resume logic, aggregation, and JSONL export.
+- `features.py`: leakage-safe features derived only from checkpoint-visible state.
+- `estimator.py`: common predictor interface, constant/logistic baselines, grouped split, and metrics.
+- `critic.py`: cached, schema-validated LLM critic baseline with an explicit paid-call budget.
 
 Every continuation in a checkpoint group is restored from the same content fingerprint. The prefix is not rerun. Infrastructure failures remain separate from valid agent outcomes and never become reward zero.
 
@@ -95,6 +98,14 @@ Start from `examples/prefix-value-config.example.json`. A configuration provides
 uv run are-collect-prefix-values --config path/to/prefix-values.local.json
 ```
 
+Validate paths, checkpoint hashes, task identities, branch count, and configured model-cost ceiling without running Harbor:
+
+```bash
+uv run are-collect-prefix-values \
+  --config path/to/prefix-values.local.json \
+  --dry-run
+```
+
 Budget keys are optional, but experiments should set them explicitly:
 
 - `remaining_api_calls`: additional model calls after the checkpoint
@@ -148,7 +159,50 @@ Cost accounting is explicit:
 - Restore overhead is separate and is `not_metered` unless supplied externally.
 - Total experiment cost is `null` when restore overhead is unknown or a failed infrastructure attempt has unobserved cost; measured model cost and unaccounted-attempt count remain available.
 
-`dataset_manifest.json` records the experiment configuration, file references, counts, and schema version. The continuation records retain labels and references needed by later calibration, Brier score, AUROC/ranking, failure-localization, and recovery analyses; those analyses are not implemented here.
+`dataset_manifest.json` records the experiment configuration, file references, counts, and schema version. Continuation records retain the labels used by the estimator evaluation while also preserving references for later failure-localization and recovery work, which is not implemented here.
+
+## Prefix Value Estimation
+
+Export inference-time features:
+
+```bash
+uv run are-extract-prefix-features \
+  --dataset datasets/prefix-values-pilot-001
+```
+
+`prefix_features.jsonl` contains checkpoint/task identities for joins and a separate numeric `features` mapping. Identity, path, hash, reward, regrade, continuation metrics, future patch, and terminal state are never model features. Optional budget and sampling values have explicit missing indicators.
+
+Run the no-API baselines and evaluation:
+
+```bash
+uv run are-evaluate-prefix-values \
+  --dataset datasets/prefix-values-pilot-001 \
+  --out datasets/prefix-values-pilot-001/evaluation \
+  --seed 17 \
+  --validation-fraction 0.34
+```
+
+Outputs:
+
+- `predictions.jsonl`: probability, split, binomial counts, empirical value, and uncertainty reference.
+- `metrics.json`: continuation-weighted Brier score, reliability table/ECE, AUROC, checkpoint MSE, and within-task pairwise ranking.
+- `models.json`: training-only prevalence or logistic coefficients and normalization.
+- `evaluation_manifest.json`: task-group split, seed, estimand, sizes, distribution, and limitations.
+- `summary.md`: compact machine-result summary for review.
+
+The constant predictor uses only training outcomes. Logistic regression trains on checkpoint-level binomial counts weighted by valid continuation count. If training has one class or too few checkpoints it is reported as unavailable instead of manufacturing a model. Splits are by `task_group` and default to `task_id`, so checkpoints and continuations from one task cannot cross train/validation boundaries.
+
+The optional LLM critic uses checkpoint-visible messages and remaining budget with prompt version `prefix-critic-v1`. It enforces JSON output, caps output at 256 tokens, retries only within an explicit call budget, and caches by prompt/model/config. It is disabled by default because uncached evaluation is paid:
+
+```bash
+uv run are-evaluate-prefix-values \
+  --dataset datasets/prefix-values-pilot-001 \
+  --out datasets/prefix-values-pilot-001/evaluation-with-critic \
+  --include-llm-critic \
+  --critic-max-new-calls 8
+```
+
+Do not run the critic command without approving its model-call cost. Critic reasons are unverified rationales, not validated failure diagnoses.
 
 ## Validation
 
@@ -158,8 +212,8 @@ Run the no-network fixture test:
 uv run python -m unittest discover -s tests -v
 ```
 
-It verifies checkpoint identity sharing, branch count, reward aggregation, exclusion of infrastructure failures, incremental token/tool accounting, prefix-plus-suffix-plus-restore cost accounting, and resumability.
+It verifies checkpoint identity sharing, branch count, reward aggregation, exclusion of infrastructure failures, incremental token/tool accounting, prefix-plus-suffix-plus-restore cost accounting, resumability, feature leakage boundaries, grouped splitting, degenerate metrics, predictor probabilities, and critic caching.
 
 ## Roadmap
 
-The next stage is a Prefix Value Estimator consuming `continuations.jsonl` and `checkpoint_values.jsonl`. It can group by `checkpoint_fingerprint`, train against `value_reward` or `empirical_continuation_value`, use the recorded model/sampling/budget definition as conditioning metadata, and evaluate without reopening raw Harbor artifacts.
+The next stage is a Budget-Aware Controller. It can consume any predictor implementing `predict(PrefixExample) -> float`, use recorded remaining-budget features, and retain `task_group`/checkpoint identity solely for grouping and traceability.

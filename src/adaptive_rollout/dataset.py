@@ -117,6 +117,79 @@ def _validate_budget(budget: dict[str, Any]) -> None:
             raise ValueError(f"budget.{key} must be greater than zero")
 
 
+def validate_dataset_config(
+    config: dict[str, Any], *, config_base: Path
+) -> dict[str, Any]:
+    default_k = int(config.get("continuations_per_checkpoint", 4))
+    if default_k <= 0:
+        raise ValueError("continuations_per_checkpoint must be greater than zero")
+    default_budget = config.get("budget") or {}
+    sampling = config.get("sampling") or {}
+    if not isinstance(default_budget, dict) or not isinstance(sampling, dict):
+        raise ValueError("sampling and budget must be objects")
+    _validate_budget(default_budget)
+    tasks = config.get("tasks")
+    if not isinstance(tasks, list) or not tasks:
+        raise ValueError("tasks must be a non-empty list")
+
+    checkpoints = []
+    continuation_count = 0
+    prefix_cost = 0.0
+    maximum_incremental_cost = 0.0
+    for task in tasks:
+        task_id = task.get("task_id")
+        configured = task.get("checkpoints")
+        if not task_id or not isinstance(configured, list) or not configured:
+            raise ValueError("Each task requires task_id and a non-empty checkpoints list")
+        for checkpoint_config in configured:
+            path = Path(checkpoint_config["path"]).expanduser()
+            if not path.is_absolute():
+                path = config_base / path
+            path = path.resolve()
+            manifest, _ = load_checkpoint(path)
+            if manifest.get("task_id") != task_id:
+                raise ValueError(
+                    f"Checkpoint task mismatch: {manifest.get('task_id')} != {task_id}"
+                )
+            k = int(checkpoint_config.get("continuations", default_k))
+            if k <= 0:
+                raise ValueError("checkpoint continuations must be greater than zero")
+            budget = {**default_budget, **(checkpoint_config.get("budget") or {})}
+            _validate_budget(budget)
+            continuation_count += k
+            prefix_cost += float(manifest["agent"]["cost_usd"])
+            if budget.get("remaining_cost_usd") is not None:
+                maximum_incremental_cost += k * float(budget["remaining_cost_usd"])
+            checkpoints.append(
+                {
+                    "task_id": task_id,
+                    "checkpoint_id": checkpoint_config.get("checkpoint_id") or path.name,
+                    "path": str(path),
+                    "step": manifest.get("step"),
+                    "fingerprint": checkpoint_fingerprint(manifest),
+                    "continuations": k,
+                    "prefix_cost_usd": manifest["agent"]["cost_usd"],
+                }
+            )
+    return {
+        "valid": True,
+        "task_count": len({checkpoint["task_id"] for checkpoint in checkpoints}),
+        "checkpoint_count": len(checkpoints),
+        "unique_checkpoint_states": len(
+            {checkpoint["fingerprint"] for checkpoint in checkpoints}
+        ),
+        "continuation_count": continuation_count,
+        "shared_prefix_cost_usd": prefix_cost,
+        "configured_incremental_model_cost_limit_usd": maximum_incremental_cost,
+        "configured_budget_matched_model_cost_usd": (
+            prefix_cost + maximum_incremental_cost
+        ),
+        "hard_model_cost_upper_bound_usd": None,
+        "cost_limit_semantics": "pre-request soft limit; one final request may overshoot",
+        "checkpoints": checkpoints,
+    }
+
+
 def collect_dataset(
     config: dict[str, Any],
     *,
@@ -162,6 +235,7 @@ def collect_dataset(
 
     for task in tasks:
         task_id = task.get("task_id")
+        task_group = task.get("task_group") or task_id
         checkpoints = task.get("checkpoints")
         if not task_id or not isinstance(checkpoints, list) or not checkpoints:
             raise ValueError("Each task requires task_id and a non-empty checkpoints list")
@@ -189,6 +263,7 @@ def collect_dataset(
             identity = _json_hash(
                 {
                     "checkpoint_fingerprint": fingerprint,
+                    "task_group": task_group,
                     "model": model,
                     "sampling": sampling,
                     "budget": budget,
@@ -225,6 +300,7 @@ def collect_dataset(
                     "experiment_id": experiment_id,
                     "experiment_identity": identity,
                     "task_id": task_id,
+                    "task_group": task_group,
                     "checkpoint_id": checkpoint_id,
                     "branch_id": branch_id,
                     "attempt": attempt,
@@ -410,17 +486,18 @@ def _confidence_interval(rewards: list[float]) -> dict[str, float | str | None]:
 def aggregate_checkpoint_values(
     records: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    groups: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    groups: dict[tuple[str, str, str, str], list[dict[str, Any]]] = {}
     for record in records:
         key = (
             record["task_id"],
             record["checkpoint_id"],
             record["checkpoint_fingerprint"],
+            record["experiment_identity"],
         )
         groups.setdefault(key, []).append(record)
 
     values = []
-    for (task_id, checkpoint_id, fingerprint), group in groups.items():
+    for (task_id, checkpoint_id, fingerprint, experiment_identity), group in groups.items():
         valid = [
             record
             for record in group
@@ -449,8 +526,10 @@ def aggregate_checkpoint_values(
             {
                 "schema_version": DATASET_SCHEMA_VERSION,
                 "task_id": task_id,
+                "task_group": group[0].get("task_group", task_id),
                 "checkpoint_id": checkpoint_id,
                 "checkpoint_fingerprint": fingerprint,
+                "experiment_identity": experiment_identity,
                 "checkpoint_position": group[0]["checkpoint_position"],
                 "checkpoint_metadata": {
                     "path": group[0]["checkpoint_path"],
@@ -516,9 +595,18 @@ def main() -> None:
         description="Collect counterfactual continuations from existing checkpoints."
     )
     parser.add_argument("--config", required=True, type=Path)
+    parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     config_path = args.config.expanduser().resolve()
     config = json.loads(config_path.read_text(encoding="utf-8"))
+    if args.dry_run:
+        print(
+            json.dumps(
+                validate_dataset_config(config, config_base=config_path.parent),
+                indent=2,
+            )
+        )
+        return
     output = collect_dataset(config, config_base=config_path.parent)
     print(f"Dataset created: {output}")
 
