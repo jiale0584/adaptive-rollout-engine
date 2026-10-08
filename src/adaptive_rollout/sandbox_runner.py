@@ -57,20 +57,26 @@ def _build_agent(
 
 def _write_result(
     path: Path,
-    agent: CheckpointAgent,
+    agent: CheckpointAgent | None,
     result: dict,
     *,
     restore_seconds: float | None = None,
+    agent_seconds: float | None = None,
+    failure_stage: str | None = None,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
             {
                 "exit_status": result.get("exit_status", ""),
-                "api_calls": agent.n_calls,
-                "cost_usd": agent.cost,
-                "message_count": len(agent.messages),
+                "api_calls": agent.n_calls if agent is not None else None,
+                "cost_usd": agent.cost if agent is not None else None,
+                "message_count": len(agent.messages) if agent is not None else None,
                 "restore_seconds": restore_seconds,
+                "agent_seconds": agent_seconds,
+                "model_seconds": agent.model_seconds if agent is not None else None,
+                "tool_seconds": agent.tool_seconds if agent is not None else None,
+                "failure_stage": failure_stage,
             },
             indent=2,
         ),
@@ -98,44 +104,75 @@ def main() -> None:
         parser.error("--sampling-config must be a JSON object")
 
     repo_root = find_repo_root()
-
+    agent: CheckpointAgent | None = None
     restore_seconds = None
-    if args.phase == "resume":
-        if args.checkpoint is None:
-            parser.error("--checkpoint is required for resume")
-        restore_started = time.monotonic()
-        restore_repository(args.checkpoint, repo_root)
-        restore_seconds = time.monotonic() - restore_started
+    agent_seconds = None
+    failure_stage = None
+    try:
+        if args.phase == "resume":
+            if args.checkpoint is None:
+                parser.error("--checkpoint is required for resume")
+            restore_started = time.monotonic()
+            try:
+                restore_repository(args.checkpoint, repo_root)
+            except Exception:
+                failure_stage = "restore"
+                raise
+            finally:
+                restore_seconds = time.monotonic() - restore_started
 
-    agent = _build_agent(
-        config_path=args.config,
-        model_name=args.model,
-        output_path=args.output,
-        repo_root=repo_root,
-        sampling_config=sampling_config,
+        agent = _build_agent(
+            config_path=args.config,
+            model_name=args.model,
+            output_path=args.output,
+            repo_root=repo_root,
+            sampling_config=sampling_config,
+        )
+
+        agent_started = time.monotonic()
+        try:
+            if args.phase == "start":
+                if args.task_file is None:
+                    parser.error("--task-file is required for start")
+                result = agent.run(args.task_file.read_text(encoding="utf-8"))
+                if result.get("exit_status") != "CheckpointPause":
+                    raise RuntimeError(
+                        "Initial rollout ended before the requested checkpoint pause"
+                    )
+            else:
+                _, agent_state = load_checkpoint(args.checkpoint)
+                agent.restore_state(agent_state)
+                if args.remaining_api_calls is not None:
+                    agent.config.step_limit = agent.n_calls + args.remaining_api_calls
+                if args.remaining_cost_usd is not None:
+                    agent.config.cost_limit = agent.cost + args.remaining_cost_usd
+                if args.remaining_wall_seconds is not None:
+                    agent.config.wall_time_limit_seconds = args.remaining_wall_seconds
+                    agent._start_time = time.time()
+                result = agent.resume()
+        except Exception:
+            failure_stage = agent.failure_stage or "agent"
+            raise
+        finally:
+            agent_seconds = time.monotonic() - agent_started
+    except Exception as exc:
+        _write_result(
+            args.result,
+            agent,
+            {"exit_status": type(exc).__name__},
+            restore_seconds=restore_seconds,
+            agent_seconds=agent_seconds,
+            failure_stage=failure_stage,
+        )
+        raise
+
+    _write_result(
+        args.result,
+        agent,
+        result,
+        restore_seconds=restore_seconds,
+        agent_seconds=agent_seconds,
     )
-
-    if args.phase == "start":
-        if args.task_file is None:
-            parser.error("--task-file is required for start")
-        result = agent.run(args.task_file.read_text(encoding="utf-8"))
-        if result.get("exit_status") != "CheckpointPause":
-            raise RuntimeError(
-                "Initial rollout ended before the requested checkpoint pause"
-            )
-    else:
-        _, agent_state = load_checkpoint(args.checkpoint)
-        agent.restore_state(agent_state)
-        if args.remaining_api_calls is not None:
-            agent.config.step_limit = agent.n_calls + args.remaining_api_calls
-        if args.remaining_cost_usd is not None:
-            agent.config.cost_limit = agent.cost + args.remaining_cost_usd
-        if args.remaining_wall_seconds is not None:
-            agent.config.wall_time_limit_seconds = args.remaining_wall_seconds
-            agent._start_time = time.time()
-        result = agent.resume()
-
-    _write_result(args.result, agent, result, restore_seconds=restore_seconds)
 
 
 if __name__ == "__main__":

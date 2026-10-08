@@ -49,6 +49,9 @@ class CheckpointAgent(InteractiveAgent):
             config_class=config_class,
             **kwargs,
         )
+        self.model_seconds = 0.0
+        self.tool_seconds = 0.0
+        self.failure_stage: str | None = None
 
     def _checkpoint_repo_root(self) -> Path:
         configured = self.config.checkpoint_repo_root.strip()
@@ -154,6 +157,8 @@ class CheckpointAgent(InteractiveAgent):
                 "n_consecutive_format_errors": self.n_consecutive_format_errors,
                 "cost_last_confirmed": self.cost_last_confirmed,
                 "elapsed_seconds": time.time() - self._start_time,
+                "model_seconds": self.model_seconds,
+                "tool_seconds": self.tool_seconds,
             }
         }
         return super().serialize(runtime_state, *extra_dicts)
@@ -193,6 +198,11 @@ class CheckpointAgent(InteractiveAgent):
             float(runtime_state.get("elapsed_seconds", 0.0)),
         )
         self._start_time = time.time() - elapsed_seconds
+
+        # Timings after restore describe only the continuation suffix.
+        self.model_seconds = 0.0
+        self.tool_seconds = 0.0
+        self.failure_stage = None
 
     def resume(self) -> dict:
         """Continue from restored state without rebuilding the initial messages."""
@@ -249,6 +259,7 @@ class CheckpointAgent(InteractiveAgent):
         Other exceptions are intentionally not checkpointed here because
         they may represent an incomplete step.
         """
+        self.failure_stage = None
         try:
             result = super().step()
         except Submitted:
@@ -257,3 +268,23 @@ class CheckpointAgent(InteractiveAgent):
 
         self._save_checkpoint()
         return result
+
+    def query(self) -> dict:
+        started = time.monotonic()
+        try:
+            return super().query()
+        except Exception:
+            self.failure_stage = "model"
+            raise
+        finally:
+            self.model_seconds += time.monotonic() - started
+
+    def execute_actions(self, message: dict) -> list[dict]:
+        started = time.monotonic()
+        try:
+            return super().execute_actions(message)
+        except Exception:
+            self.failure_stage = "tool"
+            raise
+        finally:
+            self.tool_seconds += time.monotonic() - started

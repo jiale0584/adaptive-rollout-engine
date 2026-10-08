@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from adaptive_rollout.dataset import collect_dataset
+from adaptive_rollout.runner import ContinuationFailure
 
 
 class PrefixValueDatasetTest(unittest.TestCase):
@@ -158,6 +159,41 @@ class PrefixValueDatasetTest(unittest.TestCase):
             self.assertEqual(retried_value["infrastructure_failures"], 0)
             self.assertEqual(retried_value["infrastructure_failure_attempts"], 1)
             self.assertFalse(retried_value["cost_accounting"]["fully_accounted"])
+
+            failed_calls = 0
+
+            def unrecoverable_executor(**kwargs: Any) -> dict[str, Any]:
+                nonlocal failed_calls
+                failed_calls += 1
+                raise ContinuationFailure(
+                    "missing canonical patch",
+                    stage="artifact_retrieval_failure",
+                    recoverable=False,
+                )
+
+            failed_config = {
+                **config,
+                "output_dir": "failed-output",
+                "continuations_per_checkpoint": 1,
+                "max_attempts_per_branch": 1,
+            }
+            failed_output = collect_dataset(
+                failed_config,
+                config_base=root,
+                executor=unrecoverable_executor,
+            )
+            collect_dataset(
+                failed_config,
+                config_base=root,
+                executor=unrecoverable_executor,
+            )
+            failed = json.loads(
+                (failed_output / "continuations.jsonl").read_text().splitlines()[0]
+            )
+            self.assertEqual(failed_calls, 1)
+            self.assertEqual(failed["failure_stage"], "artifact_retrieval_failure")
+            self.assertFalse(failed["recoverable"])
+            self.assertEqual(failed["retry_action"], "none")
 
 
 if __name__ == "__main__":

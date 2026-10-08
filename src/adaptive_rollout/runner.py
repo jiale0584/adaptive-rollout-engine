@@ -5,15 +5,37 @@ import json
 import os
 import shutil
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from adaptive_rollout.checkpoint import load_checkpoint
-from adaptive_rollout.ingest import ingest
+from adaptive_rollout.ingest import (
+    find_scored_trial,
+    find_trial,
+    ingest,
+    read_reward,
+    sha256_file,
+)
 
 
 DEFAULT_SWEBENCH_ROOT = Path("~/Projects/SWE-bench_Pro-os").expanduser()
+
+
+class ContinuationFailure(RuntimeError):
+    def __init__(
+        self,
+        message: str,
+        *,
+        stage: str,
+        recoverable: bool,
+        partial: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.stage = stage
+        self.recoverable = recoverable
+        self.partial = partial or {}
 
 
 def make_job_name() -> str:
@@ -90,7 +112,7 @@ def _find_phase_result(job_dir: Path) -> dict:
     return json.loads(candidates[0].read_text(encoding="utf-8"))
 
 
-def _validate_regrade_replay(job_dir: Path) -> None:
+def _validate_regrade_replay(job_dir: Path) -> float:
     candidates = list(job_dir.glob("*/agent/replay.json"))
     if len(candidates) != 1:
         raise RuntimeError(
@@ -101,6 +123,85 @@ def _validate_regrade_replay(job_dir: Path) -> None:
         raise RuntimeError(
             f"Pristine regrade patch application failed: {replay.get('apply_out', '')}"
         )
+    reward = read_reward(find_scored_trial(job_dir))
+    if not isinstance(reward, (int, float)):
+        raise RuntimeError("Pristine regrade completed without a numeric reward")
+    return float(reward)
+
+
+def _validate_rollout_artifacts(job_dir: Path) -> dict[str, Any]:
+    try:
+        trial_dir = find_trial(job_dir)
+        trajectory_path = trial_dir / "agent" / "trajectory.json"
+        patch_path = trial_dir / "agent" / "model.patch"
+        if not patch_path.exists():
+            raise RuntimeError(f"Canonical model patch was not found: {patch_path}")
+        json.loads(trajectory_path.read_text(encoding="utf-8"))
+        phase_result = _find_phase_result(job_dir)
+        final_calls = phase_result.get("api_calls")
+        final_cost = phase_result.get("cost_usd")
+        if not isinstance(final_calls, int) or not isinstance(final_cost, (int, float)):
+            raise RuntimeError("Continuation phase result is missing budget state")
+    except ContinuationFailure:
+        raise
+    except Exception as exc:
+        raise ContinuationFailure(
+            str(exc),
+            stage="artifact_retrieval_failure",
+            recoverable=False,
+        ) from exc
+    return {
+        "patch_sha256": sha256_file(patch_path),
+        "phase_result": phase_result,
+    }
+
+
+def _write_json_atomic(path: Path, value: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(value, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
+def _load_rollout_state(
+    path: Path,
+    *,
+    task_id: str,
+    branch_id: str,
+    experiment_identity: str | None,
+    checkpoint_fingerprint: str | None,
+) -> dict[str, Any] | None:
+    if not path.exists():
+        return None
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ContinuationFailure(
+            f"Invalid rollout state file {path}: {exc}",
+            stage="artifact_retrieval_failure",
+            recoverable=False,
+        ) from exc
+    for field, expected in (
+        ("task_id", task_id),
+        ("branch_id", branch_id),
+        ("experiment_identity", experiment_identity),
+        ("checkpoint_fingerprint", checkpoint_fingerprint),
+    ):
+        if expected is not None and state.get(field) != expected:
+            raise ContinuationFailure(
+                f"Rollout state {field} does not match the requested continuation",
+                stage="artifact_retrieval_failure",
+                recoverable=False,
+            )
+    artifacts = _validate_rollout_artifacts(Path(state.get("job_dir", "")))
+    if artifacts["patch_sha256"] != state.get("patch_sha256"):
+        raise ContinuationFailure(
+            "Persisted rollout patch hash no longer matches its state file",
+            stage="artifact_retrieval_failure",
+            recoverable=False,
+        )
+    state["artifacts"] = artifacts
+    return state
 
 
 def run_checkpoint_continuation(
@@ -119,6 +220,9 @@ def run_checkpoint_continuation(
     agent_env: list[str],
     sampling_config: dict[str, Any] | None = None,
     budget_config: dict[str, Any] | None = None,
+    continuation_state_path: Path | None = None,
+    experiment_identity: str | None = None,
+    checkpoint_fingerprint: str | None = None,
 ) -> tuple[dict[str, Any], Path, Path]:
     """Run one independently restored continuation and its pristine regrade."""
     pre_calls = checkpoint_manifest.get("agent", {}).get("api_calls")
@@ -126,7 +230,19 @@ def run_checkpoint_continuation(
     if not isinstance(pre_calls, int) or not isinstance(pre_cost, (int, float)):
         raise RuntimeError("Checkpoint manifest is missing budget state")
 
+    state = (
+        _load_rollout_state(
+            continuation_state_path,
+            task_id=task_id,
+            branch_id=branch_id,
+            experiment_identity=experiment_identity,
+            checkpoint_fingerprint=checkpoint_fingerprint,
+        )
+        if continuation_state_path is not None
+        else None
+    )
     branch_job_name = f"{job_name}-{branch_id}"
+    regrade_only_retry = state is not None
     kwargs = [
         "config_file=v2/tooling/configs/mini_toolcall.yaml",
         "phase=resume",
@@ -138,28 +254,95 @@ def run_checkpoint_continuation(
         if budget.get(field) is not None:
             kwargs.append(f"{field}={budget[field]}")
 
-    branch_job_dir = _run_harbor(
-        swebench_root=swebench_root,
-        env=env,
-        task_id=task_id,
-        model=model,
-        job_name=branch_job_name,
-        agent="adaptive_rollout.harbor_agent:CheckpointHarborAgent",
-        agent_kwargs=kwargs,
-        agent_env=agent_env + [f"ARE_TASK_ID={task_id}", f"ARE_RUN_ID={job_name}"],
-    )
-    phase_result = _find_phase_result(branch_job_dir)
-    regrade_job_name = f"{branch_job_name}-regrade"
-    regrade_job_dir = _run_harbor(
-        swebench_root=swebench_root,
-        env=env,
-        task_id=task_id,
-        model="replay",
-        job_name=regrade_job_name,
-        agent="patch_replay:PatchReplayAgent",
-        agent_kwargs=[f"source_job=jobs/{branch_job_name}"],
-    )
-    _validate_regrade_replay(regrade_job_dir)
+    if state is None:
+        rollout_started = time.monotonic()
+        artifacts = None
+        try:
+            branch_job_dir = _run_harbor(
+                swebench_root=swebench_root,
+                env=env,
+                task_id=task_id,
+                model=model,
+                job_name=branch_job_name,
+                agent="adaptive_rollout.harbor_agent:CheckpointHarborAgent",
+                agent_kwargs=kwargs,
+                agent_env=agent_env
+                + [f"ARE_TASK_ID={task_id}", f"ARE_RUN_ID={job_name}"],
+            )
+        except Exception as exc:
+            failed_job_dir = swebench_root / "jobs" / branch_job_name
+            try:
+                artifacts = _validate_rollout_artifacts(failed_job_dir)
+            except ContinuationFailure:
+                has_trajectory = failed_job_dir.exists() and any(
+                    failed_job_dir.glob("*/agent/trajectory.json")
+                )
+                stage = (
+                    "artifact_retrieval_failure"
+                    if has_trajectory
+                    else "rollout_execution_failure"
+                )
+                raise ContinuationFailure(
+                    str(exc),
+                    stage=stage,
+                    recoverable=not has_trajectory,
+                    partial={
+                        "rollout_wall_seconds": time.monotonic() - rollout_started
+                    },
+                ) from exc
+            branch_job_dir = failed_job_dir
+        rollout_seconds = time.monotonic() - rollout_started
+        if artifacts is None:
+            artifacts = _validate_rollout_artifacts(branch_job_dir)
+        state = {
+            "schema_version": "are-rollout-state-v0.1",
+            "status": "rollout_complete",
+            "experiment_identity": experiment_identity,
+            "checkpoint_fingerprint": checkpoint_fingerprint,
+            "task_id": task_id,
+            "branch_id": branch_id,
+            "harbor_job": branch_job_name,
+            "job_dir": str(branch_job_dir),
+            "patch_sha256": artifacts["patch_sha256"],
+            "rollout_wall_seconds": rollout_seconds,
+        }
+        if continuation_state_path is not None:
+            _write_json_atomic(continuation_state_path, state)
+    else:
+        branch_job_name = state["harbor_job"]
+        branch_job_dir = Path(state["job_dir"])
+        artifacts = state["artifacts"]
+
+    phase_result = artifacts["phase_result"]
+    regrade_job_name = f"{job_name}-{branch_id}-regrade"
+    regrade_started = time.monotonic()
+    try:
+        regrade_job_dir = _run_harbor(
+            swebench_root=swebench_root,
+            env=env,
+            task_id=task_id,
+            model="replay",
+            job_name=regrade_job_name,
+            agent="patch_replay:PatchReplayAgent",
+            agent_kwargs=[f"source_job=jobs/{branch_job_name}"],
+        )
+        _validate_regrade_replay(regrade_job_dir)
+    except Exception as exc:
+        raise ContinuationFailure(
+            str(exc),
+            stage="regrade_failure",
+            recoverable=True,
+            partial={
+                "rollout_complete": True,
+                "harbor_job": branch_job_name,
+                "patch_sha256": artifacts["patch_sha256"],
+                "rollout_wall_seconds": state["rollout_wall_seconds"],
+                "regrade_wall_seconds": time.monotonic() - regrade_started,
+                "incremental_calls": phase_result["api_calls"] - pre_calls,
+                "incremental_cost": phase_result["cost_usd"] - pre_cost,
+            },
+        ) from exc
+    regrade_seconds = time.monotonic() - regrade_started
     checkpoint_restore = {
         "enabled": True,
         "checkpoint_step": checkpoint_step,
@@ -168,20 +351,37 @@ def run_checkpoint_continuation(
         "resumed": True,
         "final_calls": phase_result.get("api_calls"),
     }
-    branch_output = ingest(
-        branch_job_dir,
-        out_root,
-        regrade_job_dir=regrade_job_dir,
-        checkpoint_restore=checkpoint_restore,
-        record_dir=run_root / "branches" / branch_id,
-        record_filename="branch.json",
-        run_id=branch_id,
-    )
-    branch_record = json.loads(branch_output.read_text(encoding="utf-8"))
-    final_calls = phase_result.get("api_calls")
-    final_cost = phase_result.get("cost_usd")
-    if not isinstance(final_calls, int) or not isinstance(final_cost, (int, float)):
-        raise RuntimeError("Continuation phase result is missing budget state")
+    try:
+        branch_output = ingest(
+            branch_job_dir,
+            out_root,
+            regrade_job_dir=regrade_job_dir,
+            checkpoint_restore=checkpoint_restore,
+            record_dir=run_root / "branches" / branch_id,
+            record_filename="branch.json",
+            run_id=branch_id,
+        )
+        branch_record = json.loads(branch_output.read_text(encoding="utf-8"))
+        final_calls = phase_result.get("api_calls")
+        final_cost = phase_result.get("cost_usd")
+        if not isinstance(final_calls, int) or not isinstance(
+            final_cost, (int, float)
+        ):
+            raise RuntimeError("Continuation phase result is missing budget state")
+    except Exception as exc:
+        raise ContinuationFailure(
+            str(exc),
+            stage="artifact_retrieval_failure",
+            recoverable=True,
+            partial={
+                "rollout_complete": True,
+                "regrade_complete": True,
+                "harbor_job": branch_job_name,
+                "patch_sha256": artifacts["patch_sha256"],
+                "rollout_wall_seconds": state["rollout_wall_seconds"],
+                "regrade_wall_seconds": regrade_seconds,
+            },
+        ) from exc
     summary = {
         "branch_id": branch_id,
         "harbor_job": branch_job_name,
@@ -197,6 +397,15 @@ def run_checkpoint_continuation(
         "patch_sha256": branch_record["patch"]["sha256"],
         "termination_reason": phase_result.get("exit_status"),
         "restore_seconds": phase_result.get("restore_seconds"),
+        "timing": {
+            "rollout_wall_seconds": state["rollout_wall_seconds"],
+            "restore_seconds": phase_result.get("restore_seconds"),
+            "agent_seconds": phase_result.get("agent_seconds"),
+            "model_seconds": phase_result.get("model_seconds"),
+            "tool_seconds": phase_result.get("tool_seconds"),
+            "regrade_wall_seconds": regrade_seconds,
+        },
+        "regrade_only_retry": regrade_only_retry,
         "branch_record_path": str(branch_output),
     }
     return summary, branch_job_dir, regrade_job_dir

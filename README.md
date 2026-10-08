@@ -117,7 +117,9 @@ Budget keys are optional, but experiments should set them explicitly:
 
 `sampling` entries are passed to mini-swe-agent's model kwargs and also recorded verbatim. For example, `temperature` is an actual provider request parameter, not descriptive-only metadata.
 
-The collector writes each branch record atomically below `records/`. On rerun it skips completed records with the same checkpoint fingerprint, model, sampling configuration, and budget. Infrastructure failures are retried.
+The collector writes each branch record atomically below `records/`. On rerun it skips completed records with the same checkpoint fingerprint, model, sampling configuration, and budget. `max_attempts_per_branch` defaults to `2`, so infrastructure retries are finite. A verified rollout-complete state contains the trajectory, canonical patch, phase result, patch hash, and checkpoint/experiment identities. Regrade failures reuse that state and run only pristine replay; incomplete artifacts are marked unrecoverable instead of rerunning or assigning reward zero.
+
+Failure records distinguish `rollout_execution_failure`, `artifact_retrieval_failure`, and `regrade_failure`, and record `recoverable`, `retry_action`, and any known partial accounting. Completed outcomes distinguish natural terminal success, budget-truncated patch success, and task failure. The value target is explicitly `P(pristine_regrade_reward == 1.0 | checkpoint, model, sampling, remaining budget)`.
 
 ### Dataset Files
 
@@ -133,7 +135,7 @@ The collector writes each branch record atomically below `records/`. On rerun it
   "sampling_config": {"temperature": 0.7},
   "budget_config": {"remaining_api_calls": 8},
   "status": "completed",
-  "outcome": "success",
+  "outcome": "natural_terminal_success",
   "terminal_reward": 1.0,
   "pristine_regrade_reward": 1.0,
   "value_reward": 1.0,
@@ -161,7 +163,7 @@ Cost accounting is explicit:
 - Restore overhead is separate and is `not_metered` unless supplied externally.
 - Total experiment cost is `null` when restore overhead is unknown or a failed infrastructure attempt has unobserved cost; measured model cost and unaccounted-attempt count remain available.
 
-`dataset_manifest.json` records the experiment configuration, file references, counts, and schema version. Continuation records retain the labels used by the estimator evaluation while also preserving references for later failure-localization and recovery work, which is not implemented here.
+`dataset_manifest.json` records the experiment configuration, file references, counts, failure stages, retry limit, and schema version. Host wall time is reported separately for rollout and regrade. Restore, agent, model, and tool timings come from the sandbox phase result; unavailable measurements remain `null`.
 
 ## Prefix Value Estimation
 
@@ -186,10 +188,10 @@ uv run are-evaluate-prefix-values \
 
 Outputs:
 
-- `predictions.jsonl`: probability, split, binomial counts, empirical value, and uncertainty reference.
+- `predictions.jsonl`: probability, split, binomial counts, empirical value, uncertainty, checkpoint position, budget, and sampling configuration.
 - `metrics.json`: continuation-weighted Brier score, reliability table/ECE, AUROC, checkpoint MSE, and within-task pairwise ranking.
 - `models.json`: training-only prevalence or logistic coefficients and normalization.
-- `evaluation_manifest.json`: task-group split, seed, estimand, sizes, distribution, and limitations.
+- `evaluation_manifest.json`: task-group split, seed, estimand, sizes, valid-continuation rate, depth/budget/sampling coverage, and limitations.
 - `summary.md`: compact machine-result summary for review.
 
 The constant predictor uses only training outcomes. Logistic regression trains on checkpoint-level binomial counts weighted by valid continuation count. If training has one class or too few checkpoints it is reported as unavailable instead of manufacturing a model. Splits are by `task_group` and default to `task_id`, so checkpoints and continuations from one task cannot cross train/validation boundaries.

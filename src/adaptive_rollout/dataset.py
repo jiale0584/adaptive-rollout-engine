@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 from adaptive_rollout.checkpoint import load_checkpoint
 from adaptive_rollout.runner import (
+    ContinuationFailure,
     DEFAULT_SWEBENCH_ROOT,
     make_job_name,
     run_checkpoint_continuation,
@@ -123,6 +124,9 @@ def validate_dataset_config(
     default_k = int(config.get("continuations_per_checkpoint", 4))
     if default_k <= 0:
         raise ValueError("continuations_per_checkpoint must be greater than zero")
+    max_attempts = int(config.get("max_attempts_per_branch", 2))
+    if max_attempts <= 0:
+        raise ValueError("max_attempts_per_branch must be greater than zero")
     default_budget = config.get("budget") or {}
     sampling = config.get("sampling") or {}
     if not isinstance(default_budget, dict) or not isinstance(sampling, dict):
@@ -179,6 +183,7 @@ def validate_dataset_config(
             {checkpoint["fingerprint"] for checkpoint in checkpoints}
         ),
         "continuation_count": continuation_count,
+        "max_attempts_per_branch": max_attempts,
         "shared_prefix_cost_usd": prefix_cost,
         "configured_incremental_model_cost_limit_usd": maximum_incremental_cost,
         "configured_budget_matched_model_cost_usd": (
@@ -210,6 +215,9 @@ def collect_dataset(
     default_k = int(config.get("continuations_per_checkpoint", 4))
     if default_k <= 0:
         raise ValueError("continuations_per_checkpoint must be greater than zero")
+    max_attempts = int(config.get("max_attempts_per_branch", 2))
+    if max_attempts <= 0:
+        raise ValueError("max_attempts_per_branch must be greater than zero")
     if not isinstance(sampling, dict) or not isinstance(default_budget, dict):
         raise ValueError("sampling and budget must be objects")
     _validate_budget(default_budget)
@@ -290,6 +298,17 @@ def collect_dataset(
                         records.append(existing)
                         continue
                     if existing.get("experiment_identity") == identity:
+                        # Legacy failures have no reliable stage metadata; never
+                        # risk rerunning a paid continuation implicitly.
+                        recoverable = existing.get("recoverable", False)
+                        exhausted = int(existing.get("attempt", 1)) >= max_attempts
+                        if not recoverable or exhausted:
+                            existing["retry_exhausted"] = bool(
+                                recoverable and exhausted
+                            )
+                            _write_json(record_path, existing)
+                            records.append(existing)
+                            continue
                         attempt = int(existing.get("attempt", 1)) + 1
                         prior_infrastructure_attempts = int(
                             existing.get("infrastructure_failure_attempts", 1)
@@ -305,6 +324,7 @@ def collect_dataset(
                     "branch_id": branch_id,
                     "attempt": attempt,
                     "infrastructure_failure_attempts": prior_infrastructure_attempts,
+                    "max_attempts": max_attempts,
                     "checkpoint_fingerprint": fingerprint,
                     "checkpoint_path": str(checkpoint_path),
                     "checkpoint_position": checkpoint_step,
@@ -357,6 +377,10 @@ def collect_dataset(
                         agent_env=agent_env,
                         sampling_config=sampling,
                         budget_config=budget,
+                        continuation_state_path=state_dir
+                        / f"{branch_id}.rollout.json",
+                        experiment_identity=identity,
+                        checkpoint_fingerprint=fingerprint,
                     )
                     branch_record_path = Path(summary["branch_record_path"])
                     branch_record = json.loads(
@@ -391,17 +415,29 @@ def collect_dataset(
                         "LimitsExceeded",
                         "TimeExceeded",
                     } or any(budget_exceeded.values())
+                    if reward > 0:
+                        outcome = (
+                            "budget_truncated_patch_success"
+                            if budget_truncated
+                            else "natural_terminal_success"
+                        )
+                    else:
+                        outcome = (
+                            "budget_truncated_task_failure"
+                            if budget_truncated
+                            else "task_failure"
+                        )
                     record = {
                         **base_record,
                         "status": "completed",
-                        "outcome": (
-                            "budget_truncated"
-                            if budget_truncated
-                            else "success" if reward > 0 else "agent_failure"
-                        ),
+                        "outcome": outcome,
                         "terminal_reward": summary.get("rollout_reward"),
                         "pristine_regrade_reward": summary.get("regrade_reward"),
                         "value_reward": reward,
+                        "value_target": {
+                            "event": "pristine_regrade_reward == 1.0",
+                            "conditioning": "fixed checkpoint, model, sampling, and remaining budget",
+                        },
                         "incremental": suffix,
                         "checkpoint_restore": {
                             **base_record["checkpoint_restore"],
@@ -413,7 +449,47 @@ def collect_dataset(
                         "patch_sha256": summary.get("patch_sha256"),
                         "run_record_path": str(branch_record_path),
                         "harbor_job": summary.get("harbor_job"),
+                        "timing": summary.get("timing"),
+                        "regrade_only_retry": bool(
+                            summary.get("regrade_only_retry")
+                        ),
+                        "failure_stage": None,
+                        "recoverable": False,
+                        "retry_exhausted": False,
                         "error": None,
+                    }
+                except ContinuationFailure as exc:
+                    record = {
+                        **base_record,
+                        "infrastructure_failure_attempts": (
+                            prior_infrastructure_attempts + 1
+                        ),
+                        "status": "infrastructure_failure",
+                        "outcome": None,
+                        "terminal_reward": None,
+                        "pristine_regrade_reward": None,
+                        "value_reward": None,
+                        "value_target": {
+                            "event": "pristine_regrade_reward == 1.0",
+                            "conditioning": "fixed checkpoint, model, sampling, and remaining budget",
+                        },
+                        "incremental": None,
+                        "partial_accounting": exc.partial,
+                        "termination_reason": None,
+                        "budget_truncated": False,
+                        "failure_stage": exc.stage,
+                        "recoverable": exc.recoverable,
+                        "retry_action": (
+                            "regrade_only"
+                            if exc.stage
+                            in {"regrade_failure", "artifact_retrieval_failure"}
+                            and exc.recoverable
+                            else "full_rollout"
+                            if exc.recoverable
+                            else "none"
+                        ),
+                        "retry_exhausted": attempt >= max_attempts,
+                        "error": {"type": type(exc).__name__, "message": str(exc)},
                     }
                 except Exception as exc:
                     record = {
@@ -429,6 +505,10 @@ def collect_dataset(
                         "incremental": None,
                         "termination_reason": None,
                         "budget_truncated": False,
+                        "failure_stage": "rollout_execution_failure",
+                        "recoverable": True,
+                        "retry_action": "full_rollout",
+                        "retry_exhausted": attempt >= max_attempts,
                         "error": {"type": type(exc).__name__, "message": str(exc)},
                     }
                 _write_json(record_path, record)
@@ -448,6 +528,15 @@ def collect_dataset(
         "expected_continuations": len(records),
         "valid_continuations": valid,
         "infrastructure_failures": len(records) - valid,
+        "max_attempts_per_branch": max_attempts,
+        "failure_stages": {
+            stage: sum(record.get("failure_stage") == stage for record in records)
+            for stage in (
+                "rollout_execution_failure",
+                "artifact_retrieval_failure",
+                "regrade_failure",
+            )
+        },
         "checkpoint_count": len(values),
         "files": {
             "continuations": "continuations.jsonl",
@@ -547,6 +636,25 @@ def aggregate_checkpoint_values(
                 "budget_truncated_continuations": sum(
                     bool(record.get("budget_truncated")) for record in valid
                 ),
+                "natural_terminal_successes": sum(
+                    record.get("outcome") == "natural_terminal_success"
+                    for record in valid
+                ),
+                "budget_truncated_patch_successes": sum(
+                    record.get("outcome") == "budget_truncated_patch_success"
+                    for record in valid
+                ),
+                "genuine_task_failures": sum(
+                    record.get("outcome") == "task_failure" for record in valid
+                ),
+                "budget_truncated_task_failures": sum(
+                    record.get("outcome") == "budget_truncated_task_failure"
+                    for record in valid
+                ),
+                "value_target": {
+                    "event": "pristine_regrade_reward == 1.0",
+                    "conditioning": "fixed checkpoint, model, sampling, and remaining budget",
+                },
                 "empirical_continuation_value": (
                     statistics.fmean(rewards) if rewards else None
                 ),
@@ -581,6 +689,9 @@ def aggregate_checkpoint_values(
                     {
                         "branch_id": record["branch_id"],
                         "status": record["status"],
+                        "outcome": record.get("outcome"),
+                        "failure_stage": record.get("failure_stage"),
+                        "recoverable": record.get("recoverable"),
                         "record_path": record.get("run_record_path"),
                     }
                     for record in group

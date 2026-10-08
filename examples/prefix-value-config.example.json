@@ -12,6 +12,7 @@
     "remaining_wall_seconds": 1800
   },
   "continuations_per_checkpoint": 4,
+  "max_attempts_per_branch": 2,
   "tasks": [
     {
       "task_id": "replace-with-swebench-task-id",

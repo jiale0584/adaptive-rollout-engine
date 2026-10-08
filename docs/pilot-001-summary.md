@@ -22,7 +22,24 @@ This was a deliberately small, exploratory real-environment run. Raw trajectorie
 - Empirical values: `null` (0 valid), `1.0` (2/2), and `1.0` (4/4)
 - Wilson 95% lower bounds for the labeled checkpoints: approximately `0.342` and `0.510`
 
-The infrastructure failures were Modal connection, sandbox start, log download, or regrade failures. They were not converted to reward zero. Sampling stopped without retrying them after the failures became persistent.
+The infrastructure failures were Modal connection, sandbox start/install, missing rollout artifacts, or regrade failures. They were not converted to reward zero. Sampling stopped without retrying them after the failures became persistent.
+
+## Failure Audit
+
+The stored records predate explicit failure-stage fields, so the stages below were reconstructed from Harbor results and local artifacts. `T/P/C` means trajectory, canonical `model.patch`, and checkpoint phase result.
+
+| Checkpoint / branch | Stage | T/P/C | Calls / model cost | Host wall time | Recovery |
+|---|---|---:|---:|---:|---|
+| `resume-001-step-0005 / branch-000` | regrade failure | yes/yes/yes | 15 / `$0.017237316` | rollout 184.615s; regrade 389.942s | regrade-only |
+| `resume-001-step-0005 / branch-001` | rollout execution failure | no/no/no | unknown | 63.066s | full rollout required |
+| `resume-001-step-0005 / branch-002` | rollout execution failure | no/no/no | unknown | 63.051s | full rollout required |
+| `resume-001-step-0005 / branch-003` | rollout execution failure | no/no/no | unknown | 61.592s | full rollout required |
+| `branching-001-step-0005 / branch-001` | rollout execution failure | no/no/no | unknown | 551.911s | full rollout required |
+| `branching-001-step-0005 / branch-002` | artifact retrieval failure | yes/no/yes | 15 / `$0.019475232` | rollout 655.735s; regrade 185.078s | unrecoverable without canonical patch |
+
+The last row's terminal symptom was a replay failure, but replay reported no source patch. Under the strict artifact gate it is an artifact retrieval failure, not a regrade-only candidate. Two environment-start records contain an 1800-second timeout message despite approximately 63-second persisted host spans; this report uses the observable timestamps and does not infer missing time.
+
+The reliability update now persists verified rollout-complete state before regrade, retries a failed regrade without repeating the model continuation, rejects incomplete artifacts, propagates shell pipeline failures, records stage-specific timing where observable, and caps attempts per branch. It is not retroactive: recovering the one old regrade-only branch requires explicitly constructing a state record from its audited artifacts or a dedicated migration, rather than silently rerunning it.
 
 ## Cost Accounting
 

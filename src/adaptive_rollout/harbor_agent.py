@@ -132,6 +132,7 @@ class CheckpointHarborAgent(LockedMiniSwe):
 
         python = "$HOME/.local/share/uv/tools/mini-swe-agent/bin/python"
         command = (
+            "set -o pipefail; "
             'if [ -f "$HOME/.local/bin/env" ]; then . "$HOME/.local/bin/env"; fi; '
             f"{python} -m adaptive_rollout.sandbox_runner {self._phase} "
             f"--model {shlex.quote(self.model_name or '')} "

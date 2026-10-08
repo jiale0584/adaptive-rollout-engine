@@ -413,6 +413,7 @@ def run_evaluation(
     if not examples:
         raise ValueError("Dataset has no checkpoints with valid continuation outcomes")
     dataset_values = _read_jsonl(dataset_dir / "checkpoint_values.jsonl")
+    value_by_key = {_key(row): row for row in dataset_values}
     assignments = split_task_groups(
         examples, seed=seed, validation_fraction=validation_fraction
     )
@@ -452,6 +453,7 @@ def run_evaluation(
                 split_examples, split_predictions
             )
             for example, prediction in zip(split_examples, split_predictions):
+                value_row = value_by_key[example.key]
                 prediction_rows.append(
                     {
                         "schema_version": ESTIMATOR_SCHEMA_VERSION,
@@ -467,6 +469,9 @@ def run_evaluation(
                         "valid_count": example.valid_count,
                         "empirical_value": example.empirical_value,
                         "uncertainty": example.uncertainty,
+                        "checkpoint_position": value_row.get("checkpoint_position"),
+                        "remaining_budget": value_row.get("remaining_budget"),
+                        "sampling_config": value_row.get("sampling_config"),
                     }
                 )
     for name, reason in unavailable.items():
@@ -484,6 +489,33 @@ def run_evaluation(
     exploratory = len(task_groups) < 3
     success_count = sum(example.success_count for example in examples)
     continuation_count = sum(example.valid_count for example in examples)
+    depths: dict[str, dict[str, int]] = {}
+    budget_configs: dict[str, dict[str, Any]] = {}
+    sampling_configs: dict[str, dict[str, Any]] = {}
+    for row in dataset_values:
+        depth = str(row.get("checkpoint_position"))
+        depth_entry = depths.setdefault(
+            depth, {"checkpoints": 0, "expected": 0, "valid": 0}
+        )
+        depth_entry["checkpoints"] += 1
+        depth_entry["expected"] += int(row.get("expected_continuations") or 0)
+        depth_entry["valid"] += int(row.get("valid_continuations") or 0)
+        for field, target in (
+            ("remaining_budget", budget_configs),
+            ("sampling_config", sampling_configs),
+        ):
+            value = row.get(field) or {}
+            encoded = json.dumps(value, sort_keys=True, separators=(",", ":"))
+            entry = target.setdefault(
+                encoded,
+                {field: value, "checkpoints": 0, "expected": 0, "valid": 0},
+            )
+            entry["checkpoints"] += 1
+            entry["expected"] += int(row.get("expected_continuations") or 0)
+            entry["valid"] += int(row.get("valid_continuations") or 0)
+    expected_count = sum(
+        int(row.get("expected_continuations") or 0) for row in dataset_values
+    )
     manifest = {
         "schema_version": ESTIMATOR_SCHEMA_VERSION,
         "feature_schema_version": FEATURE_SCHEMA_VERSION,
@@ -501,9 +533,7 @@ def run_evaluation(
         "task_count": len({example.task_id for example in examples}),
         "task_group_count": len(task_groups),
         "continuation_count": continuation_count,
-        "expected_continuation_count": sum(
-            int(row.get("expected_continuations") or 0) for row in dataset_values
-        ),
+        "expected_continuation_count": expected_count,
         "infrastructure_failure_count": sum(
             int(row.get("infrastructure_failures") or 0) for row in dataset_values
         ),
@@ -513,6 +543,14 @@ def run_evaluation(
         ),
         "success_count": success_count,
         "failure_count": continuation_count - success_count,
+        "coverage": {
+            "valid_continuation_rate": (
+                continuation_count / expected_count if expected_count else None
+            ),
+            "checkpoint_depths": depths,
+            "remaining_budget_configs": list(budget_configs.values()),
+            "sampling_configs": list(sampling_configs.values()),
+        },
         "exploratory": exploratory,
         "limitations": (
             [

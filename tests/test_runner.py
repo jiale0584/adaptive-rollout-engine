@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from adaptive_rollout.runner import ContinuationFailure, run_checkpoint_continuation
+
+
+class ContinuationRecoveryTest(unittest.TestCase):
+    def test_reuses_completed_rollout_for_regrade_retry(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            rollout = root / "jobs" / "rollout"
+            trial = rollout / "trial" / "agent"
+            trial.mkdir(parents=True)
+            (trial / "trajectory.json").write_text(
+                json.dumps(
+                    {
+                        "agent": {},
+                        "final_metrics": {"total_cost_usd": 0.3},
+                        "steps": [],
+                    }
+                )
+            )
+            (trial / "model.patch").write_text("fixture patch")
+            (trial / "checkpoint-phase.json").write_text(
+                json.dumps(
+                    {
+                        "api_calls": 3,
+                        "cost_usd": 0.3,
+                        "exit_status": "Submitted",
+                        "restore_seconds": 0.1,
+                        "agent_seconds": 1.0,
+                        "model_seconds": 0.7,
+                        "tool_seconds": 0.2,
+                    }
+                )
+            )
+
+            regrades = []
+            for index in range(1):
+                regrade = root / "jobs" / f"regrade-{index}"
+                scored = regrade / "trial"
+                (scored / "agent").mkdir(parents=True)
+                (scored / "verifier").mkdir()
+                (scored / "agent" / "replay.json").write_text(
+                    json.dumps({"apply_rc": 0})
+                )
+                (scored / "verifier" / "reward.txt").write_text("1.0")
+                regrades.append(regrade)
+
+            calls: list[str] = []
+
+            def fake_harbor(**kwargs):
+                calls.append(kwargs["model"])
+                if kwargs["model"] == "replay":
+                    if calls.count("replay") == 1:
+                        raise RuntimeError("verifier unavailable")
+                    return regrades[0]
+                return rollout
+
+            state_path = root / "state" / "branch.rollout.json"
+            common = {
+                "task_id": "task-1",
+                "model": "model-1",
+                "branch_id": "branch-000",
+                "checkpoint_path": root / "checkpoint",
+                "checkpoint_step": 2,
+                "checkpoint_manifest": {
+                    "agent": {"api_calls": 2, "cost_usd": 0.2}
+                },
+                "swebench_root": root,
+                "out_root": root / "out",
+                "env": {},
+                "agent_env": [],
+                "continuation_state_path": state_path,
+                "experiment_identity": "identity",
+                "checkpoint_fingerprint": "fingerprint",
+            }
+            with patch("adaptive_rollout.runner._run_harbor", side_effect=fake_harbor):
+                with self.assertRaises(ContinuationFailure) as failure:
+                    run_checkpoint_continuation(
+                        **common,
+                        job_name="attempt-1",
+                        run_root=root / "run-1",
+                    )
+                second, _, _ = run_checkpoint_continuation(
+                    **common,
+                    job_name="attempt-2",
+                    run_root=root / "run-2",
+                )
+
+            self.assertEqual(calls, ["model-1", "replay", "replay"])
+            self.assertEqual(failure.exception.stage, "regrade_failure")
+            self.assertTrue(failure.exception.recoverable)
+            self.assertTrue(second["regrade_only_retry"])
+            self.assertTrue(state_path.exists())
+            self.assertEqual(second["incremental_calls"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

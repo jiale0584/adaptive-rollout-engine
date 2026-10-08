@@ -238,6 +238,10 @@ class EstimatorTest(unittest.TestCase):
                         "checkpoint_id": checkpoint,
                         "checkpoint_fingerprint": fingerprint,
                         "experiment_identity": experiment,
+                        "checkpoint_position": index + 1,
+                        "remaining_budget": {"remaining_api_calls": 4},
+                        "sampling_config": {"temperature": 0.7},
+                        "expected_continuations": len(labels),
                         "valid_continuations": len(labels),
                         "uncertainty": {"method": "fixture"},
                     }
@@ -268,6 +272,18 @@ class EstimatorTest(unittest.TestCase):
             self.assertTrue((output / "metrics.json").exists())
             self.assertTrue((output / "models.json").exists())
             self.assertIn("Prefix Value Evaluation", (output / "summary.md").read_text())
+            manifest = json.loads(
+                (output / "evaluation_manifest.json").read_text()
+            )
+            self.assertEqual(manifest["coverage"]["valid_continuation_rate"], 1.0)
+            self.assertEqual(
+                set(manifest["coverage"]["checkpoint_depths"]),
+                {"1", "2", "3", "4"},
+            )
+            prediction = json.loads(
+                (output / "predictions.jsonl").read_text().splitlines()[0]
+            )
+            self.assertEqual(prediction["remaining_budget"]["remaining_api_calls"], 4)
 
 
 if __name__ == "__main__":
