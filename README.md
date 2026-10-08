@@ -6,7 +6,7 @@ Adaptive Rollout Engine is a research runtime for long-horizon coding agents bui
 - Counterfactual prefix value estimation from real environment outcomes
 - Budget-aware rollout allocation (planned)
 
-The current integration targets SWE-bench Pro V2, Harbor/Modal, mini-swe-agent, and DeepSeek Flash. It records repository state, conversation state, runtime budget state, trajectories, patches, rewards, pristine regrades, and cost metadata.
+The current integration targets SWE-bench Pro V2, Harbor, Modal or Alibaba Agent Sandbox, mini-swe-agent, and DeepSeek Flash. It records repository state, conversation state, runtime budget state, trajectories, patches, rewards, pristine regrades, and cost metadata.
 
 ## Status
 
@@ -34,6 +34,7 @@ Not implemented yet:
 - `restore.py`: restores a checkpoint into a pristine repository checkout.
 - `checkpoint_agent.py`: serializes conversation/runtime state and resumes execution.
 - `harbor_agent.py`: thin Harbor adapter that uploads checkpoints into fresh sandboxes.
+- `alibaba_e2b.py`: narrow Harbor E2B compatibility adapter for Alibaba template naming, build semantics, and mirrored images.
 - `runner.py`: rollout, fixed branching, pristine regrade, and reusable continuation execution.
 - `ingest.py`: normalizes Harbor artifacts into run records.
 - `dataset.py`: batch continuation collector, resume logic, aggregation, and JSONL export.
@@ -49,7 +50,7 @@ Requirements:
 
 - Python 3.11+
 - `uv`
-- Harbor and Modal configured by the SWE-bench Pro V2 environment
+- Harbor with either Modal or Alibaba Agent Sandbox configured
 - The local `locked_mini_swe` Harbor integration used by the SWE-bench tooling
 - A DeepSeek API key loaded outside this repository
 
@@ -62,10 +63,47 @@ uv sync --frozen
 Load secrets from a repository-external file. For example:
 
 ```bash
-source ~/Projects/secrets.env
+set -a
+source ~/secrets.env
+set +a
 ```
 
-The rollout commands expect `DEEPSEEK_API_KEY`. Never add its value to a tracked config.
+The rollout commands expect `DEEPSEEK_API_KEY`. Alibaba runs also require `E2B_API_KEY`, `E2B_API_URL`, and `E2B_DOMAIN`. Never add their values to a tracked config.
+
+### Alibaba Agent Sandbox
+
+Harbor 0.24.0 needs its E2B extra pinned to Alibaba's validated SDK version:
+
+```bash
+uv pip install \
+  --python ~/.local/share/uv/tools/harbor/bin/python \
+  'e2b==2.31.0'
+```
+
+Alibaba's current Hangzhou endpoints are:
+
+```bash
+export E2B_API_URL=https://api.cn-hangzhou.e2b.fc.aliyuncs.com
+export E2B_DOMAIN=cn-hangzhou.e2b.fc.aliyuncs.com
+```
+
+SWE-bench Pro images must be mirrored to a registry where Alibaba's template builder can push its `envd`-injected result. Set the following only in the external secrets file:
+
+```bash
+export ARE_ALIBABA_IMAGE_REGISTRY=registry.cn-hangzhou.aliyuncs.com/NAMESPACE
+export ARE_TEMPLATE_REGISTRY_USERNAME=USERNAME
+export ARE_TEMPLATE_REGISTRY_PASSWORD=PASSWORD
+```
+
+Mirror the locked task images once, then Harbor builds and reuses content-addressed templates automatically:
+
+```bash
+uv run are-prepare-alibaba-images \
+  --task instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan \
+  --task instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1
+```
+
+Use `--sandbox-provider alibaba-e2b` for `are-run`, or set `"sandbox_provider": "alibaba-e2b"` in dataset configs. Modal remains available as `modal`. See `docs/alibaba-agent-sandbox.md` for compatibility and operational details.
 
 ## Rollouts
 
@@ -77,7 +115,8 @@ uv run are-run \
   --model deepseek/deepseek-flash \
   --job-name baseline-001 \
   --swebench-root ~/Projects/SWE-bench_Pro-os \
-  --out runs
+  --out runs \
+  --sandbox-provider modal
 ```
 
 Create a checkpoint at API call 5 and launch two independent continuations:

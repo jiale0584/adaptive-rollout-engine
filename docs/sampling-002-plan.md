@@ -43,7 +43,7 @@ The target remains `P(pristine_regrade_reward == 1.0 | checkpoint, model, temper
 
 ## Phase A: Checkpoint Preparation
 
-Preflight, with no API or Modal work:
+Preflight, with no model API or sandbox work:
 
 ```bash
 uv run are-run \
@@ -63,7 +63,7 @@ uv run are-run \
   --dry-run
 ```
 
-After explicit approval, remove only `--dry-run`. Each command runs one paid root prefix and performs no continuation or regrade.
+After explicit approval, remove only `--dry-run` and select the configured sandbox provider. Each command runs one paid root prefix and performs no continuation or regrade.
 
 Phase A acceptance requires all six checkpoint directories to pass manifest hash validation, task identity validation, and exact step validation. Each task's three manifests must share its source run ID and represent steps 3, 7, and 12. Record observed calls, prefix cost, and wall time before Phase B.
 
@@ -105,7 +105,7 @@ Expansion requires separate explicit approval. Stop expansion on an unrecoverabl
 
 ## Cost, Jobs, And Time
 
-All dollar limits below are model API amounts. Modal and verifier monetary pricing is unavailable locally and must be checked in the provider dashboard before each paid phase. The `$0.02` continuation limit is checked before a request, so final-request overshoot prevents a hard dollar ceiling.
+All dollar limits below are model API amounts. Sandbox and verifier monetary pricing is unavailable locally and must be checked in the provider dashboard before each paid phase. The `$0.02` continuation limit is checked before a request, so final-request overshoot prevents a hard dollar ceiling.
 
 | Stage | New outcomes | Model calls without retries | Configured suffix limit | Modal jobs without retries | Modal jobs with one retry each | Sequential planning time |
 |---|---:|---:|---:|---:|---:|---:|

@@ -29,7 +29,8 @@ class ContinuationRecoveryTest(unittest.TestCase):
             )
             self.assertEqual(plan["checkpoint_steps"], [3, 7, 12])
             self.assertEqual(plan["maximum_prefix_api_calls"], 12)
-            self.assertEqual(plan["modal_jobs"], 1)
+            self.assertEqual(plan["sandbox_provider"], "modal")
+            self.assertEqual(plan["sandbox_jobs"], 1)
             self.assertEqual(len(plan["checkpoints"]), 3)
 
     def test_reuses_completed_rollout_for_regrade_retry(self) -> None:

@@ -21,6 +21,13 @@ from adaptive_rollout.ingest import (
 
 
 DEFAULT_SWEBENCH_ROOT = Path("~/Projects/SWE-bench_Pro-os").expanduser()
+DEFAULT_SANDBOX_PROVIDER = "modal"
+SUPPORTED_SANDBOX_PROVIDERS = {"modal", "e2b", "alibaba-e2b"}
+HARBOR_ENVIRONMENTS = {
+    "modal": "modal",
+    "e2b": "e2b",
+    "alibaba-e2b": "adaptive_rollout.alibaba_e2b:AlibabaE2BEnvironment",
+}
 
 
 class ContinuationFailure(RuntimeError):
@@ -53,6 +60,7 @@ def _run_harbor(
     agent: str,
     agent_kwargs: list[str],
     agent_env: list[str] | None = None,
+    sandbox_provider: str = DEFAULT_SANDBOX_PROVIDER,
 ) -> Path:
     command = [
         "harbor",
@@ -62,7 +70,7 @@ def _run_harbor(
         "-i",
         task_id,
         "-e",
-        "modal",
+        HARBOR_ENVIRONMENTS[sandbox_provider],
         "-n",
         "1",
         "-a",
@@ -89,6 +97,24 @@ def _run_harbor(
             f"Harbor finished but job directory was not found: {job_dir}"
         )
     return job_dir
+
+
+def validate_sandbox_provider(provider: str, env: dict[str, str]) -> None:
+    if provider not in SUPPORTED_SANDBOX_PROVIDERS:
+        raise ValueError(
+            f"Unsupported sandbox provider {provider!r}; expected one of "
+            f"{sorted(SUPPORTED_SANDBOX_PROVIDERS)}"
+        )
+    if provider in {"e2b", "alibaba-e2b"}:
+        missing = [
+            name
+            for name in ("E2B_API_KEY", "E2B_API_URL", "E2B_DOMAIN")
+            if not env.get(name)
+        ]
+        if missing:
+            raise RuntimeError(
+                "Alibaba Agent Sandbox via E2B requires: " + ", ".join(missing)
+            )
 
 
 def _find_checkpoint(job_dir: Path, step: int) -> Path:
@@ -212,6 +238,7 @@ def plan_checkpoint_preparation(
     out_root: Path,
     model: str,
     sampling_config: dict[str, Any],
+    sandbox_provider: str = DEFAULT_SANDBOX_PROVIDER,
 ) -> dict[str, Any]:
     steps = sorted(set(checkpoint_steps))
     if not steps or any(step <= 0 for step in steps):
@@ -228,7 +255,8 @@ def plan_checkpoint_preparation(
         "checkpoint_steps": steps,
         "stop_after_step": steps[-1],
         "maximum_prefix_api_calls": steps[-1],
-        "modal_jobs": 1,
+        "sandbox_provider": sandbox_provider,
+        "sandbox_jobs": 1,
         "checkpoint_root": str(checkpoint_root),
         "checkpoints": [
             str(checkpoint_root / f"step-{step:04d}") for step in steps
@@ -245,6 +273,7 @@ def prepare_checkpoints(
     swebench_root: Path,
     out_root: Path,
     sampling_config: dict[str, Any],
+    sandbox_provider: str = DEFAULT_SANDBOX_PROVIDER,
 ) -> Path:
     plan = plan_checkpoint_preparation(
         task_id=task_id,
@@ -253,16 +282,18 @@ def prepare_checkpoints(
         out_root=out_root,
         model=model,
         sampling_config=sampling_config,
+        sandbox_provider=sandbox_provider,
     )
     api_key = os.environ.get("DEEPSEEK_API_KEY")
     if not api_key:
         raise RuntimeError(
             "DEEPSEEK_API_KEY is not loaded. "
-            "Run: source ~/secrets/adaptive-rollout-engine.env"
+            "Run: set -a; source ~/secrets.env; set +a"
         )
     swebench_root = swebench_root.expanduser().resolve()
     checkpoint_root = Path(plan["checkpoint_root"])
     env = os.environ.copy()
+    validate_sandbox_provider(sandbox_provider, env)
     project_root = Path(__file__).resolve().parents[2]
     env["PYTHONPATH"] = os.pathsep.join(
         (str(project_root / "src"), str(swebench_root / "v2" / "tooling"))
@@ -288,6 +319,7 @@ def prepare_checkpoints(
                 f"ARE_TASK_ID={task_id}",
                 f"ARE_RUN_ID={job_name}",
             ],
+            sandbox_provider=sandbox_provider,
         )
     except Exception:
         checkpoint_job_dir = swebench_root / "jobs" / checkpoint_job_name
@@ -342,6 +374,7 @@ def run_checkpoint_continuation(
     continuation_state_path: Path | None = None,
     experiment_identity: str | None = None,
     checkpoint_fingerprint: str | None = None,
+    sandbox_provider: str = DEFAULT_SANDBOX_PROVIDER,
 ) -> tuple[dict[str, Any], Path, Path]:
     """Run one independently restored continuation and its pristine regrade."""
     pre_calls = checkpoint_manifest.get("agent", {}).get("api_calls")
@@ -387,6 +420,7 @@ def run_checkpoint_continuation(
                 agent_kwargs=kwargs,
                 agent_env=agent_env
                 + [f"ARE_TASK_ID={task_id}", f"ARE_RUN_ID={job_name}"],
+                sandbox_provider=sandbox_provider,
             )
         except Exception as exc:
             failed_job_dir = swebench_root / "jobs" / branch_job_name
@@ -444,6 +478,7 @@ def run_checkpoint_continuation(
             job_name=regrade_job_name,
             agent="patch_replay:PatchReplayAgent",
             agent_kwargs=[f"source_job=jobs/{branch_job_name}"],
+            sandbox_provider=sandbox_provider,
         )
         _validate_regrade_replay(regrade_job_dir)
     except Exception as exc:
@@ -504,6 +539,7 @@ def run_checkpoint_continuation(
     summary = {
         "branch_id": branch_id,
         "harbor_job": branch_job_name,
+        "sandbox_provider": sandbox_provider,
         "trial_id": branch_record.get("task_id"),
         "first_resumed_api_call": pre_calls + 1,
         "final_api_calls": final_calls,
@@ -539,6 +575,7 @@ def run_rollout(
     out_root: Path,
     checkpoint_step: int | None = None,
     branches: int = 1,
+    sandbox_provider: str = DEFAULT_SANDBOX_PROVIDER,
 ) -> Path:
     swebench_root = swebench_root.expanduser().resolve()
     out_root = out_root.resolve()
@@ -558,10 +595,11 @@ def run_rollout(
     if not api_key:
         raise RuntimeError(
             "DEEPSEEK_API_KEY is not loaded. "
-            "Run: source ~/secrets/adaptive-rollout-engine.env"
+            "Run: set -a; source ~/secrets.env; set +a"
         )
 
     env = os.environ.copy()
+    validate_sandbox_provider(sandbox_provider, env)
     project_root = Path(__file__).resolve().parents[2]
     env["PYTHONPATH"] = os.pathsep.join(
         (str(project_root / "src"), str(swebench_root / "v2" / "tooling"))
@@ -571,6 +609,7 @@ def run_rollout(
     print(f"Starting rollout: {job_name}")
     print(f"Task:  {task_id}")
     print(f"Model: {model}")
+    print(f"Sandbox: {sandbox_provider}")
     print()
 
     checkpoint_metadata = None
@@ -586,6 +625,7 @@ def run_rollout(
             agent="locked_mini_swe:LockedMiniSwe",
             agent_kwargs=["config_file=v2/tooling/configs/mini_toolcall.yaml"],
             agent_env=agent_env,
+            sandbox_provider=sandbox_provider,
         )
     else:
         if checkpoint_step <= 0:
@@ -606,6 +646,7 @@ def run_rollout(
             ],
             agent_env=agent_env
             + [f"ARE_TASK_ID={task_id}", f"ARE_RUN_ID={job_name}"],
+            sandbox_provider=sandbox_provider,
         )
         persisted_checkpoint = _find_checkpoint(
             checkpoint_job_dir,
@@ -649,6 +690,7 @@ def run_rollout(
                         run_root=run_root,
                         env=env,
                         agent_env=agent_env,
+                        sandbox_provider=sandbox_provider,
                     )
                 )
                 branch_summaries.append(summary)
@@ -703,6 +745,7 @@ def run_rollout(
             ],
             agent_env=agent_env
             + [f"ARE_TASK_ID={task_id}", f"ARE_RUN_ID={job_name}"],
+            sandbox_provider=sandbox_provider,
         )
         phase_result = _find_phase_result(harbor_job_dir)
         checkpoint_metadata = {
@@ -732,6 +775,7 @@ def run_rollout(
         job_name=regrade_job_name,
         agent="patch_replay:PatchReplayAgent",
         agent_kwargs=[f"source_job=jobs/{job_name}"],
+        sandbox_provider=sandbox_provider,
     )
 
     output = ingest(
@@ -753,6 +797,12 @@ def main() -> None:
         description="Run and capture a coding-agent rollout."
     )
 
+    parser.add_argument(
+        "--sandbox-provider",
+        choices=sorted(SUPPORTED_SANDBOX_PROVIDERS),
+        default=os.environ.get("ARE_SANDBOX_PROVIDER", DEFAULT_SANDBOX_PROVIDER),
+        help="Harbor sandbox backend (default: modal)",
+    )
     parser.add_argument(
         "--task",
         required=True,
@@ -838,6 +888,7 @@ def main() -> None:
             out_root=preparation_root,
             model=args.model,
             sampling_config=sampling_config,
+            sandbox_provider=args.sandbox_provider,
         )
         if args.dry_run:
             print(json.dumps(plan, indent=2))
@@ -850,6 +901,7 @@ def main() -> None:
             swebench_root=args.swebench_root,
             out_root=preparation_root,
             sampling_config=sampling_config,
+            sandbox_provider=args.sandbox_provider,
         )
         print(f"Checkpoint preparation created: {output}")
         return
@@ -865,6 +917,7 @@ def main() -> None:
         out_root=args.out,
         checkpoint_step=args.checkpoint_step,
         branches=args.branches,
+        sandbox_provider=args.sandbox_provider,
     )
 
 

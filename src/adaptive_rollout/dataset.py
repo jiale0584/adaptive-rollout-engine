@@ -16,6 +16,7 @@ from adaptive_rollout.runner import (
     DEFAULT_SWEBENCH_ROOT,
     make_job_name,
     run_checkpoint_continuation,
+    validate_sandbox_provider,
 )
 
 
@@ -273,6 +274,7 @@ def validate_dataset_config(
             prefix_cost += sum(task_prefix_costs)
     return {
         "valid": True,
+        "sandbox_provider": config.get("sandbox_provider", "modal"),
         "task_count": len({checkpoint["task_id"] for checkpoint in checkpoints}),
         "checkpoint_count": len(checkpoints),
         "unique_checkpoint_states": (
@@ -314,6 +316,7 @@ def collect_dataset(
         config.get("swebench_root", str(DEFAULT_SWEBENCH_ROOT))
     ).expanduser().resolve()
     model = config.get("model", "deepseek/deepseek-flash")
+    sandbox_provider = config.get("sandbox_provider", "modal")
     sampling = config.get("sampling") or {}
     default_budget = config.get("budget") or {}
     default_k = int(config.get("continuations_per_checkpoint", 4))
@@ -341,6 +344,7 @@ def collect_dataset(
         )
 
     env = os.environ.copy()
+    validate_sandbox_provider(sandbox_provider, env)
     project_root = Path(__file__).resolve().parents[2]
     env["PYTHONPATH"] = os.pathsep.join(
         (str(project_root / "src"), str(swebench_root / "v2" / "tooling"))
@@ -596,6 +600,7 @@ def collect_dataset(
                         / f"{branch_id}.rollout.json",
                         experiment_identity=identity,
                         checkpoint_fingerprint=fingerprint,
+                        sandbox_provider=sandbox_provider,
                     )
                     branch_record_path = Path(summary["branch_record_path"])
                     branch_record = json.loads(
@@ -753,6 +758,7 @@ def collect_dataset(
         "experiment_id": experiment_id,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "model": model,
+        "sandbox_provider": sandbox_provider,
         "sampling_config": sampling,
         "default_budget_config": default_budget,
         "expected_continuations": len(records),

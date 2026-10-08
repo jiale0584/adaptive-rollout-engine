@@ -3,6 +3,7 @@
   "swebench_root": "~/Projects/SWE-bench_Pro-os",
   "output_dir": "../datasets/prefix-values-sampling-002",
   "model": "deepseek/deepseek-flash",
+  "sandbox_provider": "alibaba-e2b",
   "sampling": {
     "temperature": 0.7
   },
