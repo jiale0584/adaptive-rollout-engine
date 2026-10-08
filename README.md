@@ -18,6 +18,7 @@ Implemented:
 4. Fixed stateful branching from one checkpoint into independent continuations.
 5. Counterfactual Prefix Value Dataset collection and checkpoint-level value aggregation.
 6. Prefix-only feature extraction, constant/logistic/LLM-critic estimators, and grouped evaluation.
+7. Alibaba Agent Sandbox integration through Harbor, including remote ACR image preparation and a real checkpoint/branch/regrade canary.
 
 The prior local Ansible baseline and two fixed branches each received rollout and pristine-regrade reward `1.0`. These are local experiment results, not a broad benchmark claim. Raw runs are intentionally excluded from Git because they contain large trajectories, sandbox artifacts, and local paths.
 
@@ -95,7 +96,7 @@ export ARE_TEMPLATE_REGISTRY_USERNAME=USERNAME
 export ARE_TEMPLATE_REGISTRY_PASSWORD=PASSWORD
 ```
 
-Mirror the locked task images once, then Harbor builds and reuses content-addressed templates automatically:
+For large task images, use the manual GitHub workflow `mirror-element-image.yml` so image transfer and Agent preinstallation happen on a remote runner rather than the local Mac. Repository secrets `ACR_REGISTRY`, `ACR_USERNAME`, and `ACR_PASSWORD` are required. The local command remains available for smaller images:
 
 ```bash
 uv run are-prepare-alibaba-images \

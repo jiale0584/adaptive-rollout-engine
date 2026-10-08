@@ -8,6 +8,7 @@
 - Authentication and template lookup work through the official Hangzhou E2B-compatible endpoint.
 - Provider selection is explicit through `--sandbox-provider` or the dataset `sandbox_provider` field. Modal remains supported.
 - Harbor's environment hash is retained in a short template alias, so successful task templates are reused across prefix, branch, and regrade jobs.
+- The locked Element image was mirrored and Agent-preinstalled by GitHub Actions, then used for a real Harbor prefix run and two independently restored continuations.
 
 ## Compatibility Adapter
 
@@ -41,7 +42,7 @@ uv run are-prepare-alibaba-images \
   --task instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1
 ```
 
-The command uses a temporary Docker configuration for login and removes it on exit. The adapter deterministically maps the task's original image name to the configured registry prefix and passes credentials to Alibaba's template builder.
+The command uses a temporary Docker configuration for login and removes it on exit. Large SWE-bench images should instead use `.github/workflows/mirror-element-image.yml`, which copies only `linux/amd64` with Skopeo and builds the Agent dependency layer remotely. The adapter deterministically maps the task's original image name to the configured registry prefix and passes credentials to Alibaba's template builder.
 
 ## Resume Command
 
@@ -59,6 +60,20 @@ uv run are-run \
 ```
 
 Keep concurrency at one until template creation, checkpoint export, two independent branches, and pristine regrade succeed. Sandbox billing must be taken from the Alibaba console; the current local records separately report model cost and wall-clock timing but do not claim an unobserved sandbox charge.
+
+## Verified Canary
+
+On 2026-10-08 the Element task completed a real prefix run on Alibaba Agent Sandbox:
+
+- Checkpoints: calls 3, 7, and 12, all hash-validated with one shared source run.
+- Prefix calls/tokens/cost: 12 calls, 108,649 input, 92,544 cached, 2,574 output, `$0.004237782`.
+- Phase A environment/setup/Agent/verifier: 1.92 s / 1.22 s / 28.14 s host Agent span / 101.46 s.
+- Two continuations from step 7 restored independently in 1.56 s and 1.44 s.
+- Both continuations used the full 15-call suffix budget and received rollout and pristine-regrade reward `0.0`.
+- Suffix model cost: `$0.009487866` and `$0.011469522`; measured prefix-plus-suffix total: `$0.023007546`.
+- One empty-patch regrade was retried without rerunning its paid model continuation after fixing empty-patch validation.
+
+These two failures validate the infrastructure and produce real negative prefix-value outcomes, but they are a separate minimal canary and not the locked six-cell Sampling 002 Phase B.
 
 ## Official References
 

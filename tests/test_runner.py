@@ -8,12 +8,25 @@ from unittest.mock import patch
 
 from adaptive_rollout.runner import (
     ContinuationFailure,
+    _validate_regrade_replay,
     plan_checkpoint_preparation,
     run_checkpoint_continuation,
 )
 
 
 class ContinuationRecoveryTest(unittest.TestCase):
+    def test_accepts_empty_patch_regrade(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            trial = Path(temporary) / "trial"
+            (trial / "agent").mkdir(parents=True)
+            (trial / "verifier").mkdir()
+            (trial / "agent" / "replay.json").write_text(
+                json.dumps({"patch": None})
+            )
+            (trial / "verifier" / "reward.txt").write_text("0.0")
+
+            self.assertEqual(_validate_regrade_replay(Path(temporary)), 0.0)
+
     def test_plans_nested_checkpoints_from_one_prefix(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

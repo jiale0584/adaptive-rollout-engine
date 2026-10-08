@@ -44,3 +44,22 @@ The sandbox provider was changed without changing the locked tasks, model, sampl
 The first two compatibility issues are fixed by `AlibabaE2BEnvironment`: aliases are content-hashed and shorter than 64 characters, and template builds are submitted once. The remaining blocker is external registry setup. The SWE-bench Pro source image is public on GHCR, but Alibaba must push its `envd`-injected build result, which requires a writable registry and credentials. No sandbox, Agent, Verifier, checkpoint, continuation, or model call has run on Alibaba yet.
 
 Resume only after a writable Hangzhou registry is configured outside the repository and the locked images are mirrored with `are-prepare-alibaba-images`. Then rerun Phase A with `--sandbox-provider alibaba-e2b`. Do not retry the current failed aliases.
+
+## Alibaba Element Acceptance
+
+The Element task image was copied to Hangzhou ACR by GitHub Actions run `37790702966`. Skopeo reused cached registry layers, and the derived image preinstalled the rollout Agent because Alibaba's E2B template API rejects build `steps`. The successful workflow took 4 minutes 44 seconds.
+
+Compatibility diagnostics before acceptance found and fixed:
+
+1. Template identity initially ignored the mapped image because Harbor hashes the task Dockerfile when present. The Alibaba alias now includes a separate hash of the effective image reference.
+2. Per-sandbox Agent installation exceeded the setup timeout. Agent dependencies are now built once into the mirrored image.
+3. E2B starts commands in `/home/user` instead of the task image working directory. Repository discovery now falls back to `/app` and `/testbed`.
+4. Empty patches produce `{"patch": null}` rather than `apply_rc`; pristine regrade validation now accepts this valid no-op replay.
+
+`prefix-values-sampling-002-element-alibaba-registry-006-checkpoint` completed in 136.42 seconds and produced valid checkpoints at calls 3, 7, and 12. The call-12 prefix used 12 model calls and cost `$0.004237782`. Sampling 002 Phase A is therefore complete for Element (`3/3` cells) and remains pending for Flipt (`0/3` cells), for an overall `3/6`.
+
+The separate `alibaba-e2e-canary-001` restored the Element call-7 checkpoint into two independent continuation sandboxes and ran pristine regrade for each. Both continuations completed all 15 allowed calls, produced empty patches, and received verified reward `0.0`. Suffix costs were `$0.009487866` and `$0.011469522`; measured shared-prefix plus suffix model cost was `$0.023007546`. Restore times were 1.56 and 1.44 seconds. Rollout wall times were 192.76 and 207.62 seconds; final regrade wall times were 136.52 and 130.67 seconds.
+
+Branch 000's first regrade completed but was initially misclassified because of the empty-patch validator. Its retry reused the persisted rollout and made no additional model calls. Dataset output reports two valid outcomes, zero final infrastructure failures, empirical continuation value `0.0`, and one historical unaccounted infrastructure attempt.
+
+Using Alibaba's published Default QoS reference rates for 1 vCPU and 4 GiB memory gives approximately `¥0.234/hour` before any separately billed template-build, ACR, or network charges. The successful prefix, two continuations, three regrade executions including the validator retry, and their Harbor wall spans imply roughly `¥0.06` of sandbox runtime. Including the earlier setup/runtime diagnostics raises the rough session estimate to approximately `¥0.17`. These are reference estimates, not an Alibaba bill.

@@ -38,15 +38,25 @@ def _sha256(path: Path) -> str:
 
 def find_repo_root(cwd: str | Path = ".") -> Path:
     cwd = Path(cwd).resolve()
+    candidates = [cwd]
+    for fallback in (Path("/app"), Path("/testbed")):
+        if fallback != cwd:
+            candidates.append(fallback)
 
-    result = subprocess.run(
-        ["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
-        check=True,
-        capture_output=True,
-        text=True,
+    for candidate in candidates:
+        result = subprocess.run(
+            ["git", "-C", str(candidate), "rev-parse", "--show-toplevel"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 0:
+            return Path(result.stdout.strip()).resolve()
+
+    raise RuntimeError(
+        "Git repository not found in: "
+        + ", ".join(str(candidate) for candidate in candidates)
     )
-
-    return Path(result.stdout.strip()).resolve()
 
 
 def _write_patch(

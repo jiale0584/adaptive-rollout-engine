@@ -1,0 +1,37 @@
+{
+  "experiment_id": "alibaba-e2e-canary-001",
+  "swebench_root": "~/Projects/SWE-bench_Pro-os",
+  "output_dir": "../datasets/alibaba-e2e-canary-001",
+  "model": "deepseek/deepseek-flash",
+  "sandbox_provider": "alibaba-e2b",
+  "sampling": {
+    "temperature": 0.7
+  },
+  "budget": {
+    "remaining_api_calls": 15,
+    "remaining_cost_usd": 0.02,
+    "remaining_wall_seconds": 1800
+  },
+  "continuations_per_checkpoint": 2,
+  "max_attempts_per_branch": 2,
+  "collection_limits": {
+    "max_observed_model_cost_usd": 0.05,
+    "max_observed_wall_seconds": 7200,
+    "stop_on_unrecoverable_failure": true,
+    "stop_on_retry_exhausted": true
+  },
+  "tasks": [
+    {
+      "task_id": "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+      "task_group": "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+      "shared_prefix_trajectory": true,
+      "checkpoints": [
+        {
+          "checkpoint_id": "step-0007",
+          "expected_step": 7,
+          "path": "../runs/prefix-values-sampling-002/checkpoints/instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan/step-0007"
+        }
+      ]
+    }
+  ]
+}
