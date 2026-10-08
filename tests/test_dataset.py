@@ -7,11 +7,44 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from adaptive_rollout.dataset import collect_dataset
+from adaptive_rollout.dataset import collect_dataset, validate_dataset_config
 from adaptive_rollout.runner import ContinuationFailure
 
 
 class PrefixValueDatasetTest(unittest.TestCase):
+    def test_validates_planned_missing_checkpoints_without_fingerprints(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            task_id = "task-1"
+            (root / "swebench" / "v2" / "tasks" / task_id).mkdir(parents=True)
+            config = {
+                "swebench_root": str(root / "swebench"),
+                "continuations_per_checkpoint": 1,
+                "budget": {"remaining_cost_usd": 0.02},
+                "tasks": [
+                    {
+                        "task_id": task_id,
+                        "checkpoints": [
+                            {
+                                "path": "missing/step-0003",
+                                "expected_step": 3,
+                            }
+                        ],
+                    }
+                ],
+            }
+            plan = validate_dataset_config(
+                config,
+                config_base=root,
+                allow_missing_checkpoints=True,
+            )
+            self.assertFalse(plan["ready_for_collection"])
+            self.assertEqual(plan["missing_checkpoint_count"], 1)
+            self.assertIsNone(plan["unique_checkpoint_states"])
+            self.assertEqual(
+                plan["configured_incremental_model_cost_limit_usd"], 0.02
+            )
+
     def test_collects_same_state_and_excludes_infrastructure_failure(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -123,6 +156,25 @@ class PrefixValueDatasetTest(unittest.TestCase):
                     }
                 ],
             }
+            nested_config = {
+                **config,
+                "tasks": [
+                    {
+                        "task_id": "task-1",
+                        "shared_prefix_trajectory": True,
+                        "checkpoints": [
+                            {"checkpoint_id": "a", "path": str(checkpoint)},
+                            {"checkpoint_id": "b", "path": str(checkpoint)},
+                        ],
+                    }
+                ],
+            }
+            nested_plan = validate_dataset_config(
+                nested_config,
+                config_base=root,
+            )
+            self.assertEqual(nested_plan["shared_prefix_cost_usd"], 0.25)
+
             output = collect_dataset(config, config_base=root, executor=executor)
             continuations = [
                 json.loads(line)
@@ -194,6 +246,48 @@ class PrefixValueDatasetTest(unittest.TestCase):
             self.assertEqual(failed["failure_stage"], "artifact_retrieval_failure")
             self.assertFalse(failed["recoverable"])
             self.assertEqual(failed["retry_action"], "none")
+
+            wrong_step_config = {
+                **config,
+                "output_dir": "wrong-step-output",
+                "tasks": [
+                    {
+                        "task_id": "task-1",
+                        "checkpoints": [
+                            {
+                                "path": str(checkpoint),
+                                "expected_step": 3,
+                            }
+                        ],
+                    }
+                ],
+            }
+            with self.assertRaisesRegex(ValueError, "Checkpoint step mismatch"):
+                collect_dataset(
+                    wrong_step_config,
+                    config_base=root,
+                    executor=executor,
+                )
+
+            limited_calls = 0
+
+            def costly_executor(**kwargs: Any) -> dict[str, Any]:
+                nonlocal limited_calls
+                limited_calls += 1
+                return executor(**kwargs)
+
+            limited_config = {
+                **config,
+                "output_dir": "limited-output",
+                "collection_limits": {"max_observed_model_cost_usd": 0.05},
+            }
+            with self.assertRaisesRegex(RuntimeError, "observed model cost"):
+                collect_dataset(
+                    limited_config,
+                    config_base=root,
+                    executor=costly_executor,
+                )
+            self.assertEqual(limited_calls, 1)
 
 
 if __name__ == "__main__":

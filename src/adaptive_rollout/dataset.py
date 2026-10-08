@@ -80,6 +80,46 @@ def _write_jsonl(path: Path, records: list[dict[str, Any]]) -> None:
     temporary.replace(path)
 
 
+def _attempt_snapshot(record: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "attempt": record.get("attempt"),
+        "failure_stage": record.get("failure_stage"),
+        "retry_action": record.get("retry_action"),
+        "incremental": record.get("incremental"),
+        "partial_accounting": record.get("partial_accounting"),
+        "timing": record.get("timing"),
+    }
+
+
+def _observed_usage(record: dict[str, Any]) -> tuple[float, float]:
+    incremental = record.get("incremental") or {}
+    partial = record.get("partial_accounting") or {}
+    timing = record.get("timing") or {}
+    cost = float(incremental.get("cost_usd") or partial.get("incremental_cost") or 0.0)
+    wall = float(timing.get("rollout_wall_seconds") or 0.0) + float(
+        timing.get("regrade_wall_seconds") or 0.0
+    )
+    if not timing:
+        wall += float(partial.get("rollout_wall_seconds") or 0.0) + float(
+            partial.get("regrade_wall_seconds") or 0.0
+        )
+    for attempt in record.get("attempt_history") or []:
+        attempt_partial = attempt.get("partial_accounting") or {}
+        attempt_incremental = attempt.get("incremental") or {}
+        attempt_timing = attempt.get("timing") or {}
+        if attempt.get("retry_action") != "regrade_only":
+            cost += float(
+                attempt_incremental.get("cost_usd")
+                or attempt_partial.get("incremental_cost")
+                or 0.0
+            )
+            wall += float(attempt_timing.get("rollout_wall_seconds") or 0.0)
+            wall += float(attempt_partial.get("rollout_wall_seconds") or 0.0)
+        wall += float(attempt_timing.get("regrade_wall_seconds") or 0.0)
+        wall += float(attempt_partial.get("regrade_wall_seconds") or 0.0)
+    return cost, wall
+
+
 def _suffix_metrics(
     branch_record: dict[str, Any],
     prefix_usage: dict[str, int],
@@ -119,7 +159,7 @@ def _validate_budget(budget: dict[str, Any]) -> None:
 
 
 def validate_dataset_config(
-    config: dict[str, Any], *, config_base: Path
+    config: dict[str, Any], *, config_base: Path, allow_missing_checkpoints: bool = False
 ) -> dict[str, Any]:
     default_k = int(config.get("continuations_per_checkpoint", 4))
     if default_k <= 0:
@@ -135,25 +175,71 @@ def validate_dataset_config(
     tasks = config.get("tasks")
     if not isinstance(tasks, list) or not tasks:
         raise ValueError("tasks must be a non-empty list")
+    swebench_root = Path(
+        config.get("swebench_root", str(DEFAULT_SWEBENCH_ROOT))
+    ).expanduser().resolve()
 
     checkpoints = []
     continuation_count = 0
     prefix_cost = 0.0
+    missing_checkpoint_count = 0
     maximum_incremental_cost = 0.0
     for task in tasks:
         task_id = task.get("task_id")
         configured = task.get("checkpoints")
         if not task_id or not isinstance(configured, list) or not configured:
             raise ValueError("Each task requires task_id and a non-empty checkpoints list")
+        if allow_missing_checkpoints and not (
+            swebench_root / "v2" / "tasks" / task_id
+        ).is_dir():
+            raise ValueError(f"SWE-bench task does not exist: {task_id}")
+        task_prefix_costs = []
+        task_source_runs = set()
         for checkpoint_config in configured:
             path = Path(checkpoint_config["path"]).expanduser()
             if not path.is_absolute():
                 path = config_base / path
             path = path.resolve()
+            if not path.exists() and allow_missing_checkpoints:
+                expected_step = checkpoint_config.get("expected_step")
+                if not isinstance(expected_step, int) or expected_step <= 0:
+                    raise ValueError(
+                        "Missing planned checkpoints require a positive expected_step"
+                    )
+                k = int(checkpoint_config.get("continuations", default_k))
+                if k <= 0:
+                    raise ValueError("checkpoint continuations must be greater than zero")
+                budget = {**default_budget, **(checkpoint_config.get("budget") or {})}
+                _validate_budget(budget)
+                continuation_count += k
+                if budget.get("remaining_cost_usd") is not None:
+                    maximum_incremental_cost += k * float(
+                        budget["remaining_cost_usd"]
+                    )
+                missing_checkpoint_count += 1
+                checkpoints.append(
+                    {
+                        "task_id": task_id,
+                        "checkpoint_id": checkpoint_config.get("checkpoint_id")
+                        or path.name,
+                        "path": str(path),
+                        "step": expected_step,
+                        "fingerprint": None,
+                        "continuations": k,
+                        "prefix_cost_usd": None,
+                        "status": "pending_phase_a",
+                    }
+                )
+                continue
             manifest, _ = load_checkpoint(path)
             if manifest.get("task_id") != task_id:
                 raise ValueError(
                     f"Checkpoint task mismatch: {manifest.get('task_id')} != {task_id}"
+                )
+            expected_step = checkpoint_config.get("expected_step")
+            if expected_step is not None and manifest.get("step") != expected_step:
+                raise ValueError(
+                    f"Checkpoint step mismatch: {manifest.get('step')} != {expected_step}"
                 )
             k = int(checkpoint_config.get("continuations", default_k))
             if k <= 0:
@@ -161,7 +247,8 @@ def validate_dataset_config(
             budget = {**default_budget, **(checkpoint_config.get("budget") or {})}
             _validate_budget(budget)
             continuation_count += k
-            prefix_cost += float(manifest["agent"]["cost_usd"])
+            task_prefix_costs.append(float(manifest["agent"]["cost_usd"]))
+            task_source_runs.add(manifest.get("run_id"))
             if budget.get("remaining_cost_usd") is not None:
                 maximum_incremental_cost += k * float(budget["remaining_cost_usd"])
             checkpoints.append(
@@ -173,21 +260,38 @@ def validate_dataset_config(
                     "fingerprint": checkpoint_fingerprint(manifest),
                     "continuations": k,
                     "prefix_cost_usd": manifest["agent"]["cost_usd"],
+                    "status": "ready",
                 }
             )
+        if task.get("shared_prefix_trajectory"):
+            if len(task_source_runs) > 1:
+                raise ValueError(
+                    f"Nested checkpoints for {task_id} do not share one source run"
+                )
+            prefix_cost += max(task_prefix_costs, default=0.0)
+        else:
+            prefix_cost += sum(task_prefix_costs)
     return {
         "valid": True,
         "task_count": len({checkpoint["task_id"] for checkpoint in checkpoints}),
         "checkpoint_count": len(checkpoints),
-        "unique_checkpoint_states": len(
-            {checkpoint["fingerprint"] for checkpoint in checkpoints}
+        "unique_checkpoint_states": (
+            len({checkpoint["fingerprint"] for checkpoint in checkpoints})
+            if missing_checkpoint_count == 0
+            else None
         ),
         "continuation_count": continuation_count,
         "max_attempts_per_branch": max_attempts,
-        "shared_prefix_cost_usd": prefix_cost,
+        "missing_checkpoint_count": missing_checkpoint_count,
+        "ready_for_collection": missing_checkpoint_count == 0,
+        "shared_prefix_cost_usd": (
+            prefix_cost if missing_checkpoint_count == 0 else None
+        ),
         "configured_incremental_model_cost_limit_usd": maximum_incremental_cost,
         "configured_budget_matched_model_cost_usd": (
             prefix_cost + maximum_incremental_cost
+            if missing_checkpoint_count == 0
+            else None
         ),
         "hard_model_cost_upper_bound_usd": None,
         "cost_limit_semantics": "pre-request soft limit; one final request may overshoot",
@@ -221,6 +325,14 @@ def collect_dataset(
     if not isinstance(sampling, dict) or not isinstance(default_budget, dict):
         raise ValueError("sampling and budget must be objects")
     _validate_budget(default_budget)
+    validate_dataset_config(config, config_base=config_base)
+    collection_limits = config.get("collection_limits") or {}
+    if not isinstance(collection_limits, dict):
+        raise ValueError("collection_limits must be an object")
+    for field in ("max_observed_model_cost_usd", "max_observed_wall_seconds"):
+        value = collection_limits.get(field)
+        if value is not None and value <= 0:
+            raise ValueError(f"collection_limits.{field} must be greater than zero")
 
     if executor is _default_executor and not os.environ.get("DEEPSEEK_API_KEY"):
         raise RuntimeError(
@@ -241,6 +353,72 @@ def collect_dataset(
     if not isinstance(tasks, list) or not tasks:
         raise ValueError("tasks must be a non-empty list")
 
+    expected_record_identities: dict[str, str] = {}
+    for task in tasks:
+        task_id = task.get("task_id")
+        task_group = task.get("task_group") or task.get("task_id")
+        for checkpoint_config in task.get("checkpoints") or []:
+            checkpoint_path = Path(checkpoint_config["path"]).expanduser()
+            if not checkpoint_path.is_absolute():
+                checkpoint_path = config_base / checkpoint_path
+            checkpoint_manifest, _ = load_checkpoint(checkpoint_path.resolve())
+            budget = {**default_budget, **(checkpoint_config.get("budget") or {})}
+            identity = _json_hash(
+                {
+                    "checkpoint_fingerprint": checkpoint_fingerprint(
+                        checkpoint_manifest
+                    ),
+                    "task_group": task_group,
+                    "model": model,
+                    "sampling": sampling,
+                    "budget": budget,
+                }
+            )
+            checkpoint_id = (
+                checkpoint_config.get("checkpoint_id") or checkpoint_path.name
+            )
+            state_dir = (
+                output_dir
+                / "records"
+                / _safe_name(task_id)
+                / _safe_name(checkpoint_id)
+            )
+            k = int(checkpoint_config.get("continuations", default_k))
+            for index in range(k):
+                expected_record_identities[
+                    str(state_dir / f"branch-{index:03d}.json")
+                ] = identity
+
+    record_ledger: dict[str, dict[str, Any]] = {}
+    for existing_path in output_dir.glob("records/**/branch-*.json"):
+        existing = json.loads(existing_path.read_text(encoding="utf-8"))
+        if existing.get("experiment_id") != experiment_id:
+            continue
+        expected_identity = expected_record_identities.get(str(existing_path))
+        if expected_identity is not None and (
+            existing.get("experiment_identity") != expected_identity
+        ):
+            raise ValueError(
+                f"Existing record identity differs from locked config: {existing_path}"
+            )
+        if (
+            expected_identity is not None
+            and existing.get("status") == "infrastructure_failure"
+        ):
+            recoverable = existing.get("recoverable", False)
+            exhausted = int(existing.get("attempt", 1)) >= max_attempts
+            if (
+                collection_limits.get("stop_on_unrecoverable_failure", False)
+                and not recoverable
+            ) or (
+                collection_limits.get("stop_on_retry_exhausted", False)
+                and exhausted
+            ):
+                raise RuntimeError(
+                    f"Collection blocked by existing failure: {existing_path}"
+                )
+        record_ledger[str(existing_path)] = existing
+
     for task in tasks:
         task_id = task.get("task_id")
         task_group = task.get("task_group") or task_id
@@ -260,6 +438,11 @@ def collect_dataset(
             fingerprint = checkpoint_fingerprint(manifest)
             checkpoint_id = checkpoint_config.get("checkpoint_id") or checkpoint_path.name
             checkpoint_step = int(manifest["step"])
+            expected_step = checkpoint_config.get("expected_step")
+            if expected_step is not None and checkpoint_step != expected_step:
+                raise ValueError(
+                    f"Checkpoint step mismatch: {checkpoint_step} != {expected_step}"
+                )
             prefix_usage = _checkpoint_usage(agent_state)
             pre_calls = int(manifest["agent"]["api_calls"])
             pre_cost = float(manifest["agent"]["cost_usd"])
@@ -289,30 +472,47 @@ def collect_dataset(
                 record_path = state_dir / f"{branch_id}.json"
                 attempt = 1
                 prior_infrastructure_attempts = 0
+                attempt_history: list[dict[str, Any]] = []
                 if record_path.exists():
                     existing = json.loads(record_path.read_text(encoding="utf-8"))
+                    if existing.get("experiment_identity") != identity:
+                        raise ValueError(
+                            f"Existing record identity differs from locked config: {record_path}"
+                        )
                     if (
-                        existing.get("experiment_identity") == identity
-                        and existing.get("status") == "completed"
+                        existing.get("status") == "completed"
                     ):
                         records.append(existing)
                         continue
-                    if existing.get("experiment_identity") == identity:
-                        # Legacy failures have no reliable stage metadata; never
-                        # risk rerunning a paid continuation implicitly.
-                        recoverable = existing.get("recoverable", False)
-                        exhausted = int(existing.get("attempt", 1)) >= max_attempts
-                        if not recoverable or exhausted:
-                            existing["retry_exhausted"] = bool(
-                                recoverable and exhausted
-                            )
-                            _write_json(record_path, existing)
-                            records.append(existing)
-                            continue
-                        attempt = int(existing.get("attempt", 1)) + 1
-                        prior_infrastructure_attempts = int(
-                            existing.get("infrastructure_failure_attempts", 1)
+                    # Legacy failures have no reliable stage metadata; never
+                    # risk rerunning a paid continuation implicitly.
+                    recoverable = existing.get("recoverable", False)
+                    exhausted = int(existing.get("attempt", 1)) >= max_attempts
+                    if not recoverable or exhausted:
+                        existing["retry_exhausted"] = bool(
+                            recoverable and exhausted
                         )
+                        _write_json(record_path, existing)
+                        records.append(existing)
+                        if (
+                            collection_limits.get(
+                                "stop_on_unrecoverable_failure", False
+                            )
+                            and not recoverable
+                        ) or (
+                            collection_limits.get("stop_on_retry_exhausted", False)
+                            and exhausted
+                        ):
+                            raise RuntimeError(
+                                f"Collection blocked by existing failure: {record_path}"
+                            )
+                        continue
+                    attempt = int(existing.get("attempt", 1)) + 1
+                    prior_infrastructure_attempts = int(
+                        existing.get("infrastructure_failure_attempts", 1)
+                    )
+                    attempt_history = list(existing.get("attempt_history") or [])
+                    attempt_history.append(_attempt_snapshot(existing))
 
                 base_record = {
                     "schema_version": DATASET_SCHEMA_VERSION,
@@ -325,6 +525,7 @@ def collect_dataset(
                     "attempt": attempt,
                     "infrastructure_failure_attempts": prior_infrastructure_attempts,
                     "max_attempts": max_attempts,
+                    "attempt_history": attempt_history,
                     "checkpoint_fingerprint": fingerprint,
                     "checkpoint_path": str(checkpoint_path),
                     "checkpoint_position": checkpoint_step,
@@ -361,6 +562,20 @@ def collect_dataset(
                 )
                 if attempt > 1:
                     job_name += f"-attempt-{attempt:03d}"
+
+                observed = [_observed_usage(value) for value in record_ledger.values()]
+                observed_cost = sum(value[0] for value in observed)
+                observed_wall = sum(value[1] for value in observed)
+                max_cost = collection_limits.get("max_observed_model_cost_usd")
+                max_wall = collection_limits.get("max_observed_wall_seconds")
+                if max_cost is not None and observed_cost >= max_cost:
+                    raise RuntimeError(
+                        f"Collection stopped at observed model cost ${observed_cost:.6f}"
+                    )
+                if max_wall is not None and observed_wall >= max_wall:
+                    raise RuntimeError(
+                        "Collection stopped at the configured observed wall-time limit"
+                    )
                 try:
                     summary = executor(
                         task_id=task_id,
@@ -512,7 +727,22 @@ def collect_dataset(
                         "error": {"type": type(exc).__name__, "message": str(exc)},
                     }
                 _write_json(record_path, record)
+                record_ledger[str(record_path)] = record
                 records.append(record)
+                if record["status"] == "infrastructure_failure" and (
+                    (
+                        collection_limits.get("stop_on_unrecoverable_failure", False)
+                        and not record.get("recoverable", False)
+                    )
+                    or (
+                        collection_limits.get("stop_on_retry_exhausted", False)
+                        and record.get("retry_exhausted", False)
+                    )
+                ):
+                    raise RuntimeError(
+                        f"Collection stopped after {record['failure_stage']} in "
+                        f"{record['checkpoint_id']}/{record['branch_id']}"
+                    )
 
     values = aggregate_checkpoint_values(records)
     _write_jsonl(output_dir / "continuations.jsonl", records)
@@ -707,17 +937,28 @@ def main() -> None:
     )
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--allow-missing-checkpoints",
+        action="store_true",
+        help="Validate a pre-Phase-A plan without checkpoint fingerprints",
+    )
     args = parser.parse_args()
     config_path = args.config.expanduser().resolve()
     config = json.loads(config_path.read_text(encoding="utf-8"))
     if args.dry_run:
         print(
             json.dumps(
-                validate_dataset_config(config, config_base=config_path.parent),
+                validate_dataset_config(
+                    config,
+                    config_base=config_path.parent,
+                    allow_missing_checkpoints=args.allow_missing_checkpoints,
+                ),
                 indent=2,
             )
         )
         return
+    if args.allow_missing_checkpoints:
+        parser.error("--allow-missing-checkpoints requires --dry-run")
     output = collect_dataset(config, config_base=config_path.parent)
     print(f"Dataset created: {output}")
 

@@ -92,6 +92,20 @@ uv run are-run \
   --out runs
 ```
 
+Prepare several nested checkpoints from one prefix without continuation or regrade:
+
+```bash
+uv run are-run \
+  --task TASK_ID \
+  --job-name checkpoint-preparation \
+  --out runs/checkpoint-preparation \
+  --prepare-checkpoint-steps 3,7,12 \
+  --sampling-config '{"temperature":0.7}' \
+  --dry-run
+```
+
+Remove `--dry-run` only when the paid prefix run is approved. The adapter snapshots every step through the largest requested depth and exports only the requested checkpoints.
+
 ## Prefix Value Dataset
 
 Start from `examples/prefix-value-config.example.json`. A configuration provides a task list, checkpoint list per task, continuation count `k`, model, actual model sampling kwargs, per-continuation remaining budgets, and output directory.

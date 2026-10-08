@@ -23,6 +23,7 @@ _PHASE_RESULT = "/logs/agent/checkpoint-phase.json"
 class CheckpointHarborAgentOptions(MiniSweAgentOptions):
     phase: Literal["start", "resume"] = "start"
     checkpoint_step: int = 0
+    checkpoint_every: int | None = None
     checkpoint_path: str = ""
     sampling_config: dict[str, Any] = Field(default_factory=dict)
     remaining_api_calls: int | None = None
@@ -40,6 +41,7 @@ class CheckpointHarborAgent(LockedMiniSwe):
         *args,
         phase: str = "start",
         checkpoint_step: int | str = 0,
+        checkpoint_every: int | str | None = None,
         checkpoint_path: str = "",
         sampling_config: dict[str, Any] | str = "{}",
         remaining_api_calls: int | str | None = None,
@@ -52,6 +54,13 @@ class CheckpointHarborAgent(LockedMiniSwe):
             raise ValueError("phase must be 'start' or 'resume'")
         self._phase = phase
         self._checkpoint_step = int(checkpoint_step)
+        self._checkpoint_every = (
+            int(checkpoint_every)
+            if checkpoint_every is not None
+            else self._checkpoint_step
+        )
+        if self._phase == "start" and self._checkpoint_every <= 0:
+            raise ValueError("checkpoint_every must be greater than zero")
         self._checkpoint_path = Path(checkpoint_path).resolve() if checkpoint_path else None
         parsed_sampling = (
             json.loads(sampling_config)
@@ -125,7 +134,7 @@ class CheckpointHarborAgent(LockedMiniSwe):
         if self._phase == "start":
             env.update(
                 {
-                    "ARE_CHECKPOINT_EVERY": str(self._checkpoint_step),
+                    "ARE_CHECKPOINT_EVERY": str(self._checkpoint_every),
                     "ARE_STOP_AFTER_CHECKPOINT_STEP": str(self._checkpoint_step),
                 }
             )

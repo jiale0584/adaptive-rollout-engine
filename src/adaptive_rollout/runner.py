@@ -204,6 +204,125 @@ def _load_rollout_state(
     return state
 
 
+def plan_checkpoint_preparation(
+    *,
+    task_id: str,
+    checkpoint_steps: list[int],
+    swebench_root: Path,
+    out_root: Path,
+    model: str,
+    sampling_config: dict[str, Any],
+) -> dict[str, Any]:
+    steps = sorted(set(checkpoint_steps))
+    if not steps or any(step <= 0 for step in steps):
+        raise ValueError("checkpoint_steps must contain positive integers")
+    swebench_root = swebench_root.expanduser().resolve()
+    task_dir = swebench_root / "v2" / "tasks" / task_id
+    if not task_dir.is_dir():
+        raise RuntimeError(f"SWE-bench task not found: {task_dir}")
+    checkpoint_root = out_root.expanduser().resolve() / task_id
+    return {
+        "task_id": task_id,
+        "model": model,
+        "sampling_config": sampling_config,
+        "checkpoint_steps": steps,
+        "stop_after_step": steps[-1],
+        "maximum_prefix_api_calls": steps[-1],
+        "modal_jobs": 1,
+        "checkpoint_root": str(checkpoint_root),
+        "checkpoints": [
+            str(checkpoint_root / f"step-{step:04d}") for step in steps
+        ],
+    }
+
+
+def prepare_checkpoints(
+    *,
+    task_id: str,
+    checkpoint_steps: list[int],
+    model: str,
+    job_name: str,
+    swebench_root: Path,
+    out_root: Path,
+    sampling_config: dict[str, Any],
+) -> Path:
+    plan = plan_checkpoint_preparation(
+        task_id=task_id,
+        checkpoint_steps=checkpoint_steps,
+        swebench_root=swebench_root,
+        out_root=out_root,
+        model=model,
+        sampling_config=sampling_config,
+    )
+    api_key = os.environ.get("DEEPSEEK_API_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "DEEPSEEK_API_KEY is not loaded. "
+            "Run: source ~/secrets/adaptive-rollout-engine.env"
+        )
+    swebench_root = swebench_root.expanduser().resolve()
+    checkpoint_root = Path(plan["checkpoint_root"])
+    env = os.environ.copy()
+    project_root = Path(__file__).resolve().parents[2]
+    env["PYTHONPATH"] = os.pathsep.join(
+        (str(project_root / "src"), str(swebench_root / "v2" / "tooling"))
+    )
+    checkpoint_job_name = f"{job_name}-checkpoint"
+    try:
+        checkpoint_job_dir = _run_harbor(
+            swebench_root=swebench_root,
+            env=env,
+            task_id=task_id,
+            model=model,
+            job_name=checkpoint_job_name,
+            agent="adaptive_rollout.harbor_agent:CheckpointHarborAgent",
+            agent_kwargs=[
+                "config_file=v2/tooling/configs/mini_toolcall.yaml",
+                "phase=start",
+                f"checkpoint_step={plan['stop_after_step']}",
+                "checkpoint_every=1",
+                f"sampling_config={json.dumps(sampling_config, separators=(',', ':'))}",
+            ],
+            agent_env=[
+                "DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}",
+                f"ARE_TASK_ID={task_id}",
+                f"ARE_RUN_ID={job_name}",
+            ],
+        )
+    except Exception:
+        checkpoint_job_dir = swebench_root / "jobs" / checkpoint_job_name
+        for step in plan["checkpoint_steps"]:
+            _find_checkpoint(checkpoint_job_dir, step)
+
+    checkpoint_root.mkdir(parents=True, exist_ok=True)
+    prepared = []
+    for step in plan["checkpoint_steps"]:
+        persisted = _find_checkpoint(checkpoint_job_dir, step)
+        manifest, _ = load_checkpoint(persisted)
+        if manifest.get("task_id") != task_id or int(manifest.get("step", -1)) != step:
+            raise RuntimeError(f"Checkpoint identity mismatch at step {step}")
+        destination = checkpoint_root / f"step-{step:04d}"
+        if destination.exists():
+            existing, _ = load_checkpoint(destination)
+            if existing != manifest:
+                raise RuntimeError(f"Checkpoint destination already differs: {destination}")
+        else:
+            shutil.copytree(persisted, destination)
+        prepared.append({"step": step, "path": str(destination)})
+
+    manifest_path = checkpoint_root / "preparation.json"
+    _write_json_atomic(
+        manifest_path,
+        {
+            **plan,
+            "status": "completed",
+            "harbor_job": checkpoint_job_name,
+            "checkpoints": prepared,
+        },
+    )
+    return manifest_path
+
+
 def run_checkpoint_continuation(
     *,
     task_id: str,
@@ -677,8 +796,66 @@ def main() -> None:
         default=1,
         help="Number of independent continuations from the checkpoint",
     )
+    parser.add_argument(
+        "--prepare-checkpoint-steps",
+        help="Comma-separated steps to capture from one prefix; does not continue or regrade",
+    )
+    parser.add_argument(
+        "--sampling-config",
+        default="{}",
+        help="JSON model sampling kwargs used for checkpoint preparation",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and print a checkpoint preparation plan without running Harbor",
+    )
 
     args = parser.parse_args()
+
+    if args.prepare_checkpoint_steps is not None:
+        if args.checkpoint_step is not None or args.branches != 1:
+            parser.error(
+                "--prepare-checkpoint-steps cannot be combined with "
+                "--checkpoint-step or --branches"
+            )
+        try:
+            steps = [
+                int(value.strip())
+                for value in args.prepare_checkpoint_steps.split(",")
+                if value.strip()
+            ]
+            sampling_config = json.loads(args.sampling_config)
+        except (ValueError, json.JSONDecodeError) as exc:
+            parser.error(str(exc))
+        if not isinstance(sampling_config, dict):
+            parser.error("--sampling-config must be a JSON object")
+        preparation_root = args.out / "checkpoints"
+        plan = plan_checkpoint_preparation(
+            task_id=args.task,
+            checkpoint_steps=steps,
+            swebench_root=args.swebench_root,
+            out_root=preparation_root,
+            model=args.model,
+            sampling_config=sampling_config,
+        )
+        if args.dry_run:
+            print(json.dumps(plan, indent=2))
+            return
+        output = prepare_checkpoints(
+            task_id=args.task,
+            checkpoint_steps=steps,
+            model=args.model,
+            job_name=args.job_name or make_job_name(),
+            swebench_root=args.swebench_root,
+            out_root=preparation_root,
+            sampling_config=sampling_config,
+        )
+        print(f"Checkpoint preparation created: {output}")
+        return
+
+    if args.dry_run:
+        parser.error("--dry-run requires --prepare-checkpoint-steps")
 
     run_rollout(
         task_id=args.task,

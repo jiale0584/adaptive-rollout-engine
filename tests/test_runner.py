@@ -6,10 +6,32 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from adaptive_rollout.runner import ContinuationFailure, run_checkpoint_continuation
+from adaptive_rollout.runner import (
+    ContinuationFailure,
+    plan_checkpoint_preparation,
+    run_checkpoint_continuation,
+)
 
 
 class ContinuationRecoveryTest(unittest.TestCase):
+    def test_plans_nested_checkpoints_from_one_prefix(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            task_id = "task-1"
+            (root / "v2" / "tasks" / task_id).mkdir(parents=True)
+            plan = plan_checkpoint_preparation(
+                task_id=task_id,
+                checkpoint_steps=[12, 3, 7, 3],
+                swebench_root=root,
+                out_root=root / "out",
+                model="fixture-model",
+                sampling_config={"temperature": 0.7},
+            )
+            self.assertEqual(plan["checkpoint_steps"], [3, 7, 12])
+            self.assertEqual(plan["maximum_prefix_api_calls"], 12)
+            self.assertEqual(plan["modal_jobs"], 1)
+            self.assertEqual(len(plan["checkpoints"]), 3)
+
     def test_reuses_completed_rollout_for_regrade_retry(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
