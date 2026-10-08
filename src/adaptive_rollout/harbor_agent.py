@@ -1,0 +1,175 @@
+from __future__ import annotations
+
+import json
+import shlex
+from pathlib import Path
+from typing import Literal
+
+from harbor.agents.installed.mini_swe_agent import MiniSweAgentOptions
+from harbor.environments.base import BaseEnvironment
+from harbor.models.agent.context import AgentContext
+from locked_mini_swe import LockedMiniSwe
+
+
+_REMOTE_ROOT = "/tmp/adaptive-rollout"
+_REMOTE_CHECKPOINT = f"{_REMOTE_ROOT}/checkpoint"
+_REMOTE_CONFIG = f"{_REMOTE_ROOT}/config.yaml"
+_REMOTE_TASK = f"{_REMOTE_ROOT}/task.txt"
+_TRAJECTORY = "/logs/agent/mini-swe-agent.trajectory.json"
+_PHASE_RESULT = "/logs/agent/checkpoint-phase.json"
+
+
+class CheckpointHarborAgentOptions(MiniSweAgentOptions):
+    phase: Literal["start", "resume"] = "start"
+    checkpoint_step: int = 0
+    checkpoint_path: str = ""
+    sampling_config: str = "{}"
+    remaining_api_calls: int | None = None
+    remaining_cost_usd: float | None = None
+    remaining_wall_seconds: float | None = None
+
+
+class CheckpointHarborAgent(LockedMiniSwe):
+    """Thin Harbor adapter for an in-sandbox CheckpointAgent."""
+
+    options_model = CheckpointHarborAgentOptions
+
+    def __init__(
+        self,
+        *args,
+        phase: str = "start",
+        checkpoint_step: int | str = 0,
+        checkpoint_path: str = "",
+        sampling_config: str = "{}",
+        remaining_api_calls: int | str | None = None,
+        remaining_cost_usd: float | str | None = None,
+        remaining_wall_seconds: float | str | None = None,
+        **kwargs,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        if phase not in {"start", "resume"}:
+            raise ValueError("phase must be 'start' or 'resume'")
+        self._phase = phase
+        self._checkpoint_step = int(checkpoint_step)
+        self._checkpoint_path = Path(checkpoint_path).resolve() if checkpoint_path else None
+        parsed_sampling = json.loads(sampling_config)
+        if not isinstance(parsed_sampling, dict):
+            raise ValueError("sampling_config must be a JSON object")
+        self._sampling_config = json.dumps(parsed_sampling, separators=(",", ":"))
+        self._remaining_api_calls = (
+            int(remaining_api_calls) if remaining_api_calls is not None else None
+        )
+        self._remaining_cost_usd = (
+            float(remaining_cost_usd) if remaining_cost_usd is not None else None
+        )
+        self._remaining_wall_seconds = (
+            float(remaining_wall_seconds)
+            if remaining_wall_seconds is not None
+            else None
+        )
+
+    @staticmethod
+    def name() -> str:
+        return "adaptive-rollout-checkpoint"
+
+    async def setup(self, environment: BaseEnvironment) -> None:
+        await super().setup(environment)
+        package_dir = Path(__file__).resolve().parent
+        await environment.upload_dir(
+            package_dir,
+            f"{_REMOTE_ROOT}/src/adaptive_rollout",
+        )
+
+    async def run(
+        self,
+        instruction: str,
+        environment: BaseEnvironment,
+        context: AgentContext,
+    ) -> None:
+        await self._upload_config_text(
+            environment,
+            content=self._config_yaml or "{}\n",
+            remote_path=_REMOTE_CONFIG,
+            filename="config.yaml",
+        )
+        await self._upload_config_text(
+            environment,
+            content=self.render_instruction(instruction),
+            remote_path=_REMOTE_TASK,
+            filename="task.txt",
+        )
+
+        if self._phase == "resume":
+            if self._checkpoint_path is None or not self._checkpoint_path.is_dir():
+                raise FileNotFoundError(
+                    f"Checkpoint directory not found: {self._checkpoint_path}"
+                )
+            await environment.upload_dir(
+                self._checkpoint_path,
+                _REMOTE_CHECKPOINT,
+            )
+
+        access = self.model_connection
+        env = {
+            **access.env,
+            "MSWEA_CONFIGURED": "true",
+            "MSWEA_COST_TRACKING": "ignore_errors",
+            "LITELLM_LOCAL_MODEL_COST_MAP": "true",
+            "PYTHONPATH": f"{_REMOTE_ROOT}/src",
+        }
+        if self._phase == "start":
+            env.update(
+                {
+                    "ARE_CHECKPOINT_EVERY": str(self._checkpoint_step),
+                    "ARE_STOP_AFTER_CHECKPOINT_STEP": str(self._checkpoint_step),
+                }
+            )
+
+        python = "$HOME/.local/share/uv/tools/mini-swe-agent/bin/python"
+        command = (
+            'if [ -f "$HOME/.local/bin/env" ]; then . "$HOME/.local/bin/env"; fi; '
+            f"{python} -m adaptive_rollout.sandbox_runner {self._phase} "
+            f"--model {shlex.quote(self.model_name or '')} "
+            f"--config {_REMOTE_CONFIG} "
+            f"--task-file {_REMOTE_TASK} "
+            f"--output {_TRAJECTORY} "
+            f"--result {_PHASE_RESULT} "
+            f"--sampling-config {shlex.quote(self._sampling_config)} "
+            + (
+                f"--checkpoint {_REMOTE_CHECKPOINT} "
+                if self._phase == "resume"
+                else ""
+            )
+            + (
+                f"--remaining-api-calls {self._remaining_api_calls} "
+                if self._remaining_api_calls is not None
+                else ""
+            )
+            + (
+                f"--remaining-cost-usd {self._remaining_cost_usd} "
+                if self._remaining_cost_usd is not None
+                else ""
+            )
+            + (
+                f"--remaining-wall-seconds {self._remaining_wall_seconds} "
+                if self._remaining_wall_seconds is not None
+                else ""
+            )
+            + "2>&1 </dev/null | tee /logs/agent/mini-swe-agent.txt"
+        )
+
+        await self.exec_as_agent(environment, command=command, env=env)
+        capture = await environment.exec(
+            command=(
+                "mkdir -p /logs/agent; "
+                "repo=$(git -C /app rev-parse --show-toplevel 2>/dev/null || "
+                "git -C /testbed rev-parse --show-toplevel 2>/dev/null || echo /app); "
+                'cd "$repo" && git add -A 2>/dev/null; '
+                "git diff --cached --binary > /logs/agent/model.patch 2>/dev/null; "
+                "git reset -q 2>/dev/null; "
+                "wc -c < /logs/agent/model.patch; true"
+            ),
+            user="root",
+            timeout_sec=300,
+        )
+        self.logger.info(f"model.patch bytes: {(capture.stdout or '').strip()}")

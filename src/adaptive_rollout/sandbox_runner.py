@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+from minisweagent.config import get_config_from_spec
+from minisweagent.environments import get_environment
+from minisweagent.models import get_model
+from minisweagent.utils.serialize import recursive_merge
+
+from adaptive_rollout.checkpoint import find_repo_root, load_checkpoint
+from adaptive_rollout.checkpoint_agent import CheckpointAgent
+from adaptive_rollout.restore import restore_repository
+
+
+def _build_agent(
+    *,
+    config_path: Path | None,
+    model_name: str,
+    output_path: Path,
+    repo_root: Path,
+    sampling_config: dict[str, Any] | None = None,
+) -> CheckpointAgent:
+    configs = [get_config_from_spec("mini")]
+    if config_path is not None:
+        configs.append(get_config_from_spec(config_path))
+    configs.append(
+        {
+            "agent": {
+                "mode": "yolo",
+                "confirm_exit": False,
+                "output_path": output_path,
+            },
+            "environment": {"cwd": str(repo_root)},
+            "model": {
+                "model_name": model_name,
+                "model_kwargs": {
+                    "timeout": 3600,
+                    **(sampling_config or {}),
+                },
+            },
+        }
+    )
+    config = recursive_merge(*configs)
+    model = get_model(config=config.get("model", {}))
+    environment = get_environment(
+        config.get("environment", {}),
+        default_type="local",
+    )
+    agent_config: dict[str, Any] = dict(config.get("agent", {}))
+    agent_config.pop("agent_class", None)
+    return CheckpointAgent(model, environment, **agent_config)
+
+
+def _write_result(
+    path: Path,
+    agent: CheckpointAgent,
+    result: dict,
+    *,
+    restore_seconds: float | None = None,
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(
+            {
+                "exit_status": result.get("exit_status", ""),
+                "api_calls": agent.n_calls,
+                "cost_usd": agent.cost,
+                "message_count": len(agent.messages),
+                "restore_seconds": restore_seconds,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("phase", choices=("start", "resume"))
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--config", type=Path)
+    parser.add_argument("--task-file", type=Path)
+    parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--result", type=Path, required=True)
+    parser.add_argument("--sampling-config", default="{}")
+    parser.add_argument("--remaining-api-calls", type=int)
+    parser.add_argument("--remaining-cost-usd", type=float)
+    parser.add_argument("--remaining-wall-seconds", type=float)
+    args = parser.parse_args()
+
+    sampling_config = json.loads(args.sampling_config)
+    if not isinstance(sampling_config, dict):
+        parser.error("--sampling-config must be a JSON object")
+
+    repo_root = find_repo_root()
+
+    restore_seconds = None
+    if args.phase == "resume":
+        if args.checkpoint is None:
+            parser.error("--checkpoint is required for resume")
+        restore_started = time.monotonic()
+        restore_repository(args.checkpoint, repo_root)
+        restore_seconds = time.monotonic() - restore_started
+
+    agent = _build_agent(
+        config_path=args.config,
+        model_name=args.model,
+        output_path=args.output,
+        repo_root=repo_root,
+        sampling_config=sampling_config,
+    )
+
+    if args.phase == "start":
+        if args.task_file is None:
+            parser.error("--task-file is required for start")
+        result = agent.run(args.task_file.read_text(encoding="utf-8"))
+        if result.get("exit_status") != "CheckpointPause":
+            raise RuntimeError(
+                "Initial rollout ended before the requested checkpoint pause"
+            )
+    else:
+        _, agent_state = load_checkpoint(args.checkpoint)
+        agent.restore_state(agent_state)
+        if args.remaining_api_calls is not None:
+            agent.config.step_limit = agent.n_calls + args.remaining_api_calls
+        if args.remaining_cost_usd is not None:
+            agent.config.cost_limit = agent.cost + args.remaining_cost_usd
+        if args.remaining_wall_seconds is not None:
+            agent.config.wall_time_limit_seconds = args.remaining_wall_seconds
+            agent._start_time = time.time()
+        result = agent.resume()
+
+    _write_result(args.result, agent, result, restore_seconds=restore_seconds)
+
+
+if __name__ == "__main__":
+    main()

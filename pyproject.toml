@@ -1,0 +1,19 @@
+[project]
+name = "adaptive-rollout-engine"
+version = "0.1.0"
+description = "Adaptive rollout runtime for long-horizon coding agents"
+requires-python = ">=3.11"
+dependencies = [
+    "mini-swe-agent>=2.4.6",
+]
+
+[project.scripts]
+are-run = "adaptive_rollout.runner:main"
+are-collect-prefix-values = "adaptive_rollout.dataset:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/adaptive_rollout"]

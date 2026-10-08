@@ -1,0 +1,26 @@
+{
+  "experiment_id": "prefix-values-smoke-001",
+  "swebench_root": "~/Projects/SWE-bench_Pro-os",
+  "output_dir": "../datasets/prefix-values-smoke-001",
+  "model": "deepseek/deepseek-flash",
+  "sampling": {
+    "temperature": 0.7
+  },
+  "budget": {
+    "remaining_api_calls": 8,
+    "remaining_cost_usd": 0.02,
+    "remaining_wall_seconds": 1800
+  },
+  "continuations_per_checkpoint": 4,
+  "tasks": [
+    {
+      "task_id": "replace-with-swebench-task-id",
+      "checkpoints": [
+        {
+          "checkpoint_id": "step-0005",
+          "path": "../runs/example/checkpoints/step-0005"
+        }
+      ]
+    }
+  ]
+}
