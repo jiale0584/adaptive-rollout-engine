@@ -1,0 +1,56 @@
+name: Mirror Element SWE-bench image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SOURCE_IMAGE: ghcr.io/scaleapi/swe-bench_pro-v2:instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan
+      TARGET_TAG: instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan
+      ACR_REGISTRY: ${{ secrets.ACR_REGISTRY }}
+      ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+      ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+    steps:
+      - name: Validate destination configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ACR_REGISTRY"
+          test -n "$ACR_USERNAME"
+          test -n "$ACR_PASSWORD"
+          [[ "$ACR_REGISTRY" == */adaptive-rollout ]]
+
+      - name: Install Skopeo
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes skopeo
+
+      - name: Copy linux amd64 image to ACR
+        shell: bash
+        run: |
+          set -euo pipefail
+          skopeo copy \
+            --override-os linux \
+            --override-arch amd64 \
+            --retry-times 3 \
+            --image-parallel-copies 2 \
+            --dest-creds "$ACR_USERNAME:$ACR_PASSWORD" \
+            "docker://$SOURCE_IMAGE" \
+            "docker://$ACR_REGISTRY/swe-bench_pro-v2:$TARGET_TAG"
+
+      - name: Verify destination image
+        shell: bash
+        run: |
+          set -euo pipefail
+          skopeo inspect \
+            --creds "$ACR_USERNAME:$ACR_PASSWORD" \
+            "docker://$ACR_REGISTRY/swe-bench_pro-v2:$TARGET_TAG" \
+            --format '{{.Digest}} {{.Architecture}} {{.Os}}'
