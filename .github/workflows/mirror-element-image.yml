@@ -45,6 +45,35 @@ jobs:
             "docker://$SOURCE_IMAGE" \
             "docker://$ACR_REGISTRY/swe-bench_pro-v2:$TARGET_TAG"
 
+      - name: Preinstall the rollout agent
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ACR_PASSWORD" | docker login \
+            --username "$ACR_USERNAME" \
+            --password-stdin \
+            "${ACR_REGISTRY%%/*}"
+          mkdir -p /tmp/adaptive-rollout-image
+          cat > /tmp/adaptive-rollout-image/Dockerfile <<'EOF'
+          ARG BASE_IMAGE
+          FROM ${BASE_IMAGE}
+          USER root
+          SHELL ["/bin/bash", "-lc"]
+          RUN set -euo pipefail; \
+              if ! command -v uv >/dev/null 2>&1; then curl -LsSf https://astral.sh/uv/install.sh | sh; fi; \
+              export PATH=/root/.local/bin:$PATH; \
+              uv tool install --python 3.12 mini-swe-agent --with litellm --with orjson --with fastapi; \
+              mini-swe-agent --help >/dev/null
+          ENV PATH="/root/.local/bin:${PATH}"
+          EOF
+          image="$ACR_REGISTRY/swe-bench_pro-v2:$TARGET_TAG"
+          docker buildx build \
+            --platform linux/amd64 \
+            --build-arg "BASE_IMAGE=$image" \
+            --tag "$image" \
+            --push \
+            /tmp/adaptive-rollout-image
+
       - name: Verify destination image
         shell: bash
         run: |

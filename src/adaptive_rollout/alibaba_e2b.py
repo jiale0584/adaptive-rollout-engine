@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 
 from e2b import AsyncTemplate, Template
@@ -15,8 +16,12 @@ class AlibabaE2BEnvironment(E2BEnvironment):
         if image_prefix and self.task_env_config.docker_image:
             image_name = self.task_env_config.docker_image.rsplit("/", 1)[-1]
             self.task_env_config.docker_image = f"{image_prefix}/{image_name}"
-        env_hash = self.environment_id[:12]
-        self._template_name = f"are-{env_hash}-v2"
+            self.__dict__.pop("environment_id", None)
+        env_hash = self.environment_id[:8]
+        image_hash = hashlib.sha256(
+            (self.task_env_config.docker_image or "dockerfile").encode("utf-8")
+        ).hexdigest()[:8]
+        self._template_name = f"are-{env_hash}-{image_hash}-v5"
 
     async def _create_template(self):
         """Build once because Alibaba templates cannot be rebuilt after failure."""
