@@ -408,9 +408,11 @@ def run_evaluation(
     critic_cache: Path | None = None,
     critic_max_new_calls: int = 0,
 ) -> Path:
+    dataset_dir = dataset_dir.expanduser().resolve()
     examples = load_examples(dataset_dir)
     if not examples:
         raise ValueError("Dataset has no checkpoints with valid continuation outcomes")
+    dataset_values = _read_jsonl(dataset_dir / "checkpoint_values.jsonl")
     assignments = split_task_groups(
         examples, seed=seed, validation_fraction=validation_fraction
     )
@@ -485,16 +487,30 @@ def run_evaluation(
     manifest = {
         "schema_version": ESTIMATOR_SCHEMA_VERSION,
         "feature_schema_version": FEATURE_SCHEMA_VERSION,
-        "dataset_dir": str(dataset_dir.expanduser().resolve()),
+        "dataset_dir": str(dataset_dir),
         "seed": seed,
         "validation_fraction": validation_fraction,
         "split_unit": "task_group",
         "split_assignments": assignments,
         "estimand": "P(success under recorded continuation policy and remaining budget)",
         "checkpoint_count": len(examples),
+        "dataset_checkpoint_count": len(dataset_values),
+        "excluded_checkpoints_without_valid_outcomes": (
+            len(dataset_values) - len(examples)
+        ),
         "task_count": len({example.task_id for example in examples}),
         "task_group_count": len(task_groups),
         "continuation_count": continuation_count,
+        "expected_continuation_count": sum(
+            int(row.get("expected_continuations") or 0) for row in dataset_values
+        ),
+        "infrastructure_failure_count": sum(
+            int(row.get("infrastructure_failures") or 0) for row in dataset_values
+        ),
+        "budget_truncated_continuation_count": sum(
+            int(row.get("budget_truncated_continuations") or 0)
+            for row in dataset_values
+        ),
         "success_count": success_count,
         "failure_count": continuation_count - success_count,
         "exploratory": exploratory,
@@ -515,7 +531,10 @@ def run_evaluation(
         "",
         f"- Task groups: {manifest['task_group_count']}",
         f"- Checkpoints: {manifest['checkpoint_count']}",
+        f"- Dataset checkpoints / excluded: {manifest['dataset_checkpoint_count']} / {manifest['excluded_checkpoints_without_valid_outcomes']}",
         f"- Valid continuations: {manifest['continuation_count']}",
+        f"- Expected continuations / infrastructure failures: {manifest['expected_continuation_count']} / {manifest['infrastructure_failure_count']}",
+        f"- Budget-truncated valid continuations: {manifest['budget_truncated_continuation_count']}",
         f"- Successes / failures: {success_count} / {continuation_count - success_count}",
         f"- Split seed: {seed}",
         f"- Exploratory: {str(exploratory).lower()}",
@@ -524,16 +543,26 @@ def run_evaluation(
         "",
     ]
     for name, result in metrics.items():
-        validation = result.get("validation", result) if isinstance(result, dict) else result
-        if isinstance(validation, dict) and validation.get("defined"):
+        reported = result.get("validation", result) if isinstance(result, dict) else result
+        reported_split = "validation"
+        if (
+            isinstance(reported, dict)
+            and not reported.get("defined")
+            and exploratory
+            and isinstance(result, dict)
+            and (result.get("train") or {}).get("defined")
+        ):
+            reported = result["train"]
+            reported_split = "train (exploratory)"
+        if isinstance(reported, dict) and reported.get("defined"):
             lines.append(
-                f"- {name}: validation Brier={validation['brier_score']:.6f}, "
-                f"AUROC={validation['auroc']}, "
-                f"ECE={validation['calibration']['ece']:.6f}, "
-                f"ranking={validation['pairwise_ranking_accuracy']}"
+                f"- {name}: {reported_split} Brier={reported['brier_score']:.6f}, "
+                f"AUROC={reported['auroc']}, "
+                f"ECE={reported['calibration']['ece']:.6f}, "
+                f"ranking={reported['pairwise_ranking_accuracy']}"
             )
         else:
-            reason = validation.get("reason", "undefined") if isinstance(validation, dict) else "undefined"
+            reason = reported.get("reason", "undefined") if isinstance(reported, dict) else "undefined"
             lines.append(f"- {name}: undefined ({reason})")
     if exploratory:
         lines.extend(

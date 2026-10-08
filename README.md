@@ -21,6 +21,8 @@ Implemented:
 
 The prior local Ansible baseline and two fixed branches each received rollout and pristine-regrade reward `1.0`. These are local experiment results, not a broad benchmark claim. Raw runs are intentionally excluded from Git because they contain large trajectories, sandbox artifacts, and local paths.
 
+The first 12-continuation prefix-value pilot is summarized in `docs/pilot-001-summary.md`. It produced six valid all-success outcomes and six infrastructure failures, so its estimator results are explicitly exploratory and do not establish generalization.
+
 Not implemented yet:
 
 - Adaptive rollout controller

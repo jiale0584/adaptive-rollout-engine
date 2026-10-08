@@ -3,12 +3,13 @@ from __future__ import annotations
 import json
 import shlex
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from harbor.agents.installed.mini_swe_agent import MiniSweAgentOptions
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 from locked_mini_swe import LockedMiniSwe
+from pydantic import Field
 
 
 _REMOTE_ROOT = "/tmp/adaptive-rollout"
@@ -23,7 +24,7 @@ class CheckpointHarborAgentOptions(MiniSweAgentOptions):
     phase: Literal["start", "resume"] = "start"
     checkpoint_step: int = 0
     checkpoint_path: str = ""
-    sampling_config: str = "{}"
+    sampling_config: dict[str, Any] = Field(default_factory=dict)
     remaining_api_calls: int | None = None
     remaining_cost_usd: float | None = None
     remaining_wall_seconds: float | None = None
@@ -40,7 +41,7 @@ class CheckpointHarborAgent(LockedMiniSwe):
         phase: str = "start",
         checkpoint_step: int | str = 0,
         checkpoint_path: str = "",
-        sampling_config: str = "{}",
+        sampling_config: dict[str, Any] | str = "{}",
         remaining_api_calls: int | str | None = None,
         remaining_cost_usd: float | str | None = None,
         remaining_wall_seconds: float | str | None = None,
@@ -52,7 +53,11 @@ class CheckpointHarborAgent(LockedMiniSwe):
         self._phase = phase
         self._checkpoint_step = int(checkpoint_step)
         self._checkpoint_path = Path(checkpoint_path).resolve() if checkpoint_path else None
-        parsed_sampling = json.loads(sampling_config)
+        parsed_sampling = (
+            json.loads(sampling_config)
+            if isinstance(sampling_config, str)
+            else sampling_config
+        )
         if not isinstance(parsed_sampling, dict):
             raise ValueError("sampling_config must be a JSON object")
         self._sampling_config = json.dumps(parsed_sampling, separators=(",", ":"))
