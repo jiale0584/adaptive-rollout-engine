@@ -41,7 +41,6 @@ jobs:
             --override-os linux \
             --override-arch amd64 \
             --retry-times 3 \
-            --image-parallel-copies 2 \
             --dest-creds "$ACR_USERNAME:$ACR_PASSWORD" \
             "docker://$SOURCE_IMAGE" \
             "docker://$ACR_REGISTRY/swe-bench_pro-v2:$TARGET_TAG"
