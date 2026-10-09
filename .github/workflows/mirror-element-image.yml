@@ -25,7 +25,6 @@ jobs:
     timeout-minutes: 90
     env:
       SOURCE_IMAGE: ghcr.io/scaleapi/swe-bench_pro-v2:${{ matrix.task_id }}
-      TARGET_TAG: ${{ matrix.task_id }}
       AGENT_VERSION: 2.4.6
       ACR_REGISTRY: ${{ secrets.ACR_REGISTRY }}
       ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
@@ -52,8 +51,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          task_hash=$(printf '%s' '${{ matrix.task_id }}' | sha256sum | cut -c1-24)
+          target_tag="are-agent-${AGENT_VERSION}-${task_hash}"
+          echo "TARGET_TAG=$target_tag" >> "$GITHUB_ENV"
           source_digest=$(skopeo inspect "docker://$SOURCE_IMAGE" --format '{{.Digest}}')
-          target="docker://$ACR_REGISTRY/swe-bench_pro-v2:$TARGET_TAG"
+          target="docker://$ACR_REGISTRY/swe-bench_pro-v2:$target_tag"
           existing_source=$(skopeo inspect --creds "$ACR_USERNAME:$ACR_PASSWORD" \
             "$target" --format '{{ index .Labels "io.adaptive-rollout.source-digest" }}' \
             2>/dev/null || true)
