@@ -8,7 +8,7 @@
 - Authentication and template lookup work through the official Hangzhou E2B-compatible endpoint.
 - Provider selection is explicit through `--sandbox-provider` or the dataset `sandbox_provider` field. Modal remains supported.
 - Harbor's environment hash is retained in a short template alias, so successful task templates are reused across prefix, branch, and regrade jobs.
-- The locked Element image was mirrored and Agent-preinstalled by GitHub Actions, then used for a real Harbor prefix run and two independently restored continuations.
+- Both locked Sampling 002 images were mirrored and Agent-preinstalled by GitHub Actions. They were used for real Harbor prefix runs; Element also passed two independently restored continuations and pristine regrades.
 
 ## Compatibility Adapter
 
@@ -74,6 +74,15 @@ On 2026-10-08 the Element task completed a real prefix run on Alibaba Agent Sand
 - One empty-patch regrade was retried without rerunning its paid model continuation after fixing empty-patch validation.
 
 These two failures validate the infrastructure and produce real negative prefix-value outcomes, but they are a separate minimal canary and not the locked six-cell Sampling 002 Phase B.
+
+On 2026-10-09 the Flipt task completed its real prefix run on the first attempt:
+
+- GitHub Actions run `37866937212` prepared and verified the `linux/amd64` ACR image in 9 minutes 45 seconds.
+- Checkpoints at calls 3, 7, and 12 are hash-validated, independently addressable, and share source run `prefix-values-sampling-002-flipt-alibaba-registry-001`.
+- Prefix calls/tokens/cost: 12 calls, 114,694 input, 98,816 cached, 1,506 output, `$0.007163496`.
+- Harbor wall time was 414.52 seconds, including 380.01 seconds of first template/environment setup. Checkpoint Agent time was 15.41 seconds.
+- The empty patch and verifier reward `0.0` were retained as a valid task outcome. No retry was used.
+- The strict six-cell dry-run reports `ready_for_collection=true`; Phase B was not started.
 
 ## Official References
 

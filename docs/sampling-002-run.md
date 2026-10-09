@@ -63,3 +63,21 @@ The separate `alibaba-e2e-canary-001` restored the Element call-7 checkpoint int
 Branch 000's first regrade completed but was initially misclassified because of the empty-patch validator. Its retry reused the persisted rollout and made no additional model calls. Dataset output reports two valid outcomes, zero final infrastructure failures, empirical continuation value `0.0`, and one historical unaccounted infrastructure attempt.
 
 Using Alibaba's published Default QoS reference rates for 1 vCPU and 4 GiB memory gives approximately `¥0.234/hour` before any separately billed template-build, ACR, or network charges. The successful prefix, two continuations, three regrade executions including the validator retry, and their Harbor wall spans imply roughly `¥0.06` of sandbox runtime. Including the earlier setup/runtime diagnostics raises the rough session estimate to approximately `¥0.17`. These are reference estimates, not an Alibaba bill.
+
+## Alibaba Flipt Acceptance
+
+The Flipt task image was copied as `linux/amd64` to the existing Hangzhou ACR and had the rollout Agent preinstalled by GitHub Actions run `37866937212`. The workflow completed successfully in 9 minutes 45 seconds. The resulting Alibaba template `are-043c1140-1a5c64cb-v5` was retained for reuse.
+
+`prefix-values-sampling-002-flipt-alibaba-registry-001-checkpoint` completed on its first attempt in 414.52 seconds with no Harbor retry or exception. It made 12 real DeepSeek calls and stopped with `CheckpointPause` as designed. The final prefix used 114,694 input tokens, including 98,816 cached tokens, and 1,506 output tokens for `$0.007163496`. The empty patch and verifier reward `0.0` are valid Phase A task results, not infrastructure failures.
+
+| Checkpoint | Calls | Input tokens | Cached tokens | Output tokens | Prefix cost | Fingerprint |
+|---|---:|---:|---:|---:|---:|---|
+| Step 3 | 3 | 11,600 | 6,656 | 315 | `$0.001901136` | `8ccb75e842f1a6d0491a540f8990bd69ecd783e20193fba36fdc422c3b90594a` |
+| Step 7 | 7 | 47,026 | 37,248 | 813 | `$0.004132488` | `6b66cfb1f2d3279f50af238580a35c701e21cdefccb146bac59f8ab56be97116` |
+| Step 12 | 12 | 114,694 | 98,816 | 1,506 | `$0.007163496` | `06075fcdbcb74c9aa39195b194a4b4d314fe1b7527dceda332ea1cfbd59eac81` |
+
+All three manifests share source run ID `prefix-values-sampling-002-flipt-alibaba-registry-001`, task base commit `85bb23a3571794c7ba01e61904bac6913c3d9729`, and the expected exact steps. `load_checkpoint` validated every recorded file hash independently. The full Harbor trajectory is under `~/Projects/SWE-bench_Pro-os/jobs/prefix-values-sampling-002-flipt-alibaba-registry-001-checkpoint/instance_flipt-io__flipt-02e2163__SHiXZXP/agent/`; persisted checkpoints are under `runs/prefix-values-sampling-002/checkpoints/instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1/`.
+
+Measured Flipt timing was 380.01 seconds for environment/template setup, 4.75 seconds for Agent setup, 24.57 seconds for Harbor's Agent execution span, 15.41 seconds inside the checkpoint Agent, and 2.14 seconds for the verifier. The full Harbor wall span was 414.52 seconds. At the published `¥0.234/hour` reference rate, that span is approximately `¥0.027` of sandbox runtime; template-build, ACR, and network charges remain unavailable. The Alibaba sandbox listing returned zero active instances after completion.
+
+The strict Sampling 002 canary dry-run now validates six unique checkpoint states, reports zero missing checkpoints and `ready_for_collection=true`, with observed shared-prefix model cost `$0.011401278`. Phase A is complete: Element `3/3`, Flipt `3/3`, overall `6/6`. Phase B Canary is technically ready but was not started.
