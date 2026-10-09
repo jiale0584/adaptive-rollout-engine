@@ -3,21 +3,30 @@ name: Mirror SWE-bench image
 on:
   workflow_dispatch:
     inputs:
-      task_id:
-        description: SWE-bench Pro task ID
+      task_ids:
+        description: JSON array of SWE-bench Pro task IDs
         required: true
-        default: instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan
+        default: '["instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan"]'
 
 permissions:
   contents: read
 
 jobs:
   mirror:
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        task_id: ${{ fromJSON(inputs.task_ids) }}
+    concurrency:
+      group: mirror-swebench-${{ matrix.task_id }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      SOURCE_IMAGE: ghcr.io/scaleapi/swe-bench_pro-v2:${{ inputs.task_id }}
-      TARGET_TAG: ${{ inputs.task_id }}
+      SOURCE_IMAGE: ghcr.io/scaleapi/swe-bench_pro-v2:${{ matrix.task_id }}
+      TARGET_TAG: ${{ matrix.task_id }}
+      AGENT_VERSION: 2.4.6
       ACR_REGISTRY: ${{ secrets.ACR_REGISTRY }}
       ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
       ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
@@ -38,7 +47,28 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes skopeo
 
+      - name: Resolve provenance and existing image
+        id: provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_digest=$(skopeo inspect "docker://$SOURCE_IMAGE" --format '{{.Digest}}')
+          target="docker://$ACR_REGISTRY/swe-bench_pro-v2:$TARGET_TAG"
+          existing_source=$(skopeo inspect --creds "$ACR_USERNAME:$ACR_PASSWORD" \
+            "$target" --format '{{ index .Labels "io.adaptive-rollout.source-digest" }}' \
+            2>/dev/null || true)
+          existing_agent=$(skopeo inspect --creds "$ACR_USERNAME:$ACR_PASSWORD" \
+            "$target" --format '{{ index .Labels "io.adaptive-rollout.agent-version" }}' \
+            2>/dev/null || true)
+          echo "source_digest=$source_digest" >> "$GITHUB_OUTPUT"
+          if [[ "$existing_source" == "$source_digest" && "$existing_agent" == "$AGENT_VERSION" ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Copy linux amd64 image to ACR
+        if: steps.provenance.outputs.skip != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -51,6 +81,7 @@ jobs:
             "docker://$ACR_REGISTRY/swe-bench_pro-v2:$TARGET_TAG"
 
       - name: Preinstall the rollout agent
+        if: steps.provenance.outputs.skip != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -61,13 +92,17 @@ jobs:
           mkdir -p /tmp/adaptive-rollout-image
           cat > /tmp/adaptive-rollout-image/Dockerfile <<'EOF'
           ARG BASE_IMAGE
+          ARG SOURCE_DIGEST
+          ARG AGENT_VERSION
           FROM ${BASE_IMAGE}
+          LABEL io.adaptive-rollout.source-digest="${SOURCE_DIGEST}"
+          LABEL io.adaptive-rollout.agent-version="${AGENT_VERSION}"
           USER root
           SHELL ["/bin/bash", "-lc"]
           RUN set -euo pipefail; \
               if ! command -v uv >/dev/null 2>&1; then curl -LsSf https://astral.sh/uv/install.sh | sh; fi; \
               export PATH=/root/.local/bin:$PATH; \
-              uv tool install --python 3.12 mini-swe-agent --with litellm --with orjson --with fastapi; \
+              uv tool install --python 3.12 "mini-swe-agent==${AGENT_VERSION}" --with litellm --with orjson --with fastapi; \
               mini-swe-agent --help >/dev/null
           ENV PATH="/root/.local/bin:${PATH}"
           EOF
@@ -75,6 +110,8 @@ jobs:
           docker buildx build \
             --platform linux/amd64 \
             --build-arg "BASE_IMAGE=$image" \
+            --build-arg "SOURCE_DIGEST=${{ steps.provenance.outputs.source_digest }}" \
+            --build-arg "AGENT_VERSION=$AGENT_VERSION" \
             --tag "$image" \
             --push \
             /tmp/adaptive-rollout-image
