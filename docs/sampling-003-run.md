@@ -105,3 +105,5 @@ Do not train an Estimator from the current all-positive labels. The next paid ph
 ## Completion State
 
 Six and only six new continuations were run. No Estimator or Controller was trained or implemented. Alibaba reported zero active sandboxes after collection; reusable templates and mirrored images were retained.
+
+Sampling 004 subsequently reconstructed and regraded exact stop-time Patches from these trajectories and collected an independent 20-call sample. The budget-sensitivity results are documented in `docs/sampling-004-budget-sensitivity.md`; Sampling 003 records remain unchanged.

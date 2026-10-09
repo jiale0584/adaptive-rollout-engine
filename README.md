@@ -175,6 +175,18 @@ The collector writes each branch record atomically below `records/`. On rerun it
 
 Failure records distinguish `rollout_execution_failure`, `artifact_retrieval_failure`, and `regrade_failure`, and record `recoverable`, `retry_action`, and any known partial accounting. Completed outcomes distinguish natural terminal success, budget-truncated patch success, and task failure. The value target is explicitly `P(pristine_regrade_reward == 1.0 | checkpoint, model, sampling, remaining budget)`.
 
+Build a budget-conditioned table across compatible experiment datasets with:
+
+```bash
+uv run are-build-budget-values \
+  --dataset datasets/prefix-values-sampling-002 \
+  --dataset datasets/prefix-values-sampling-003 \
+  --dataset datasets/prefix-values-sampling-004/budget-20 \
+  --output datasets/prefix-values-sampling-004/budget-values.jsonl
+```
+
+Rows represent `V(s, b) = P(success | checkpoint state s, remaining budget b)` and retain the model, sampling policy, call/cost/time budget, observed reward count, termination outcomes, and actual call/token/cost/time usage. An empirical rate is only a sample statistic; it is not treated as a reliable probability when replication is insufficient.
+
 ### Dataset Files
 
 `continuations.jsonl` contains one record per attempted continuation, including:
