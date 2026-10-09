@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,45 @@ from minisweagent.utils.serialize import recursive_merge
 from adaptive_rollout.checkpoint import find_repo_root, load_checkpoint
 from adaptive_rollout.checkpoint_agent import CheckpointAgent
 from adaptive_rollout.restore import restore_repository
+
+
+def _startup_untracked(repo_root: Path) -> list[str]:
+    result = subprocess.run(
+        ["git", "ls-files", "--others", "--exclude-standard", "-z"],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+    )
+    return [path for path in result.stdout.decode().split("\0") if path]
+
+
+def _exclude_startup_untracked(repo_root: Path, paths: list[str]) -> None:
+    if not paths:
+        return
+    git_path = subprocess.run(
+        ["git", "rev-parse", "--git-path", "info/exclude"],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    exclude_path = Path(git_path)
+    if not exclude_path.is_absolute():
+        exclude_path = repo_root / exclude_path
+    existing = exclude_path.read_text(encoding="utf-8") if exclude_path.exists() else ""
+    patterns = []
+    for path in paths:
+        escaped = path.replace("\\", "\\\\")
+        for character in "*?[":
+            escaped = escaped.replace(character, f"\\{character}")
+        pattern = f"/{escaped}"
+        if pattern not in existing.splitlines():
+            patterns.append(pattern)
+    if patterns:
+        exclude_path.parent.mkdir(parents=True, exist_ok=True)
+        prefix = "" if not existing or existing.endswith("\n") else "\n"
+        with exclude_path.open("a", encoding="utf-8") as stream:
+            stream.write(prefix + "\n".join(patterns) + "\n")
 
 
 def _build_agent(
@@ -105,6 +145,7 @@ def main() -> None:
         parser.error("--sampling-config must be a JSON object")
 
     repo_root = find_repo_root()
+    startup_untracked = _startup_untracked(repo_root)
     agent: CheckpointAgent | None = None
     restore_seconds = None
     agent_seconds = None
@@ -115,12 +156,15 @@ def main() -> None:
                 parser.error("--checkpoint is required for resume")
             restore_started = time.monotonic()
             try:
-                restore_repository(args.checkpoint, repo_root)
+                restore_repository(args.checkpoint, repo_root, clean_target=True)
             except Exception:
                 failure_stage = "restore"
                 raise
             finally:
                 restore_seconds = time.monotonic() - restore_started
+
+        # Restore must see startup artifacts before they are hidden from patch export.
+        _exclude_startup_untracked(repo_root, startup_untracked)
 
         agent = _build_agent(
             config_path=args.config,
@@ -135,16 +179,15 @@ def main() -> None:
             if args.phase in {"start", "root"}:
                 if args.task_file is None:
                     parser.error(f"--task-file is required for {args.phase}")
-                if args.phase == "root":
-                    if args.remaining_api_calls is not None:
-                        agent.config.step_limit = args.remaining_api_calls
-                    if args.remaining_cost_usd is not None:
-                        agent.config.cost_limit = args.remaining_cost_usd
-                    if args.remaining_wall_seconds is not None:
-                        agent.config.wall_time_limit_seconds = math.ceil(
-                            args.remaining_wall_seconds
-                        )
-                        agent._start_time = time.time()
+                if args.remaining_api_calls is not None:
+                    agent.config.step_limit = args.remaining_api_calls
+                if args.remaining_cost_usd is not None:
+                    agent.config.cost_limit = args.remaining_cost_usd
+                if args.remaining_wall_seconds is not None:
+                    agent.config.wall_time_limit_seconds = math.ceil(
+                        args.remaining_wall_seconds
+                    )
+                    agent._start_time = time.time()
                 result = agent.run(args.task_file.read_text(encoding="utf-8"))
                 if args.phase == "start" and result.get("exit_status") != "CheckpointPause":
                     raise RuntimeError(

@@ -57,12 +57,14 @@ def _restore_untracked_files(
                         f"{member.name}"
                     )
 
-            archive.extract(member, path=repo_root)
+            archive.extract(member, path=repo_root, filter="data")
 
 
 def restore_repository(
     checkpoint_dir: str | Path,
     repo_root: str | Path,
+    *,
+    clean_target: bool = False,
 ) -> Path:
     """Restore a validated checkpoint into a pristine repository at its base commit."""
     checkpoint_path = Path(checkpoint_dir).resolve()
@@ -81,6 +83,10 @@ def restore_repository(
         )
 
     status = _run_git(repo, "status", "--porcelain", "--untracked-files=all")
+    if status and clean_target:
+        _run_git(repo, "reset", "--hard", "HEAD")
+        _run_git(repo, "clean", "-fd")
+        status = _run_git(repo, "status", "--porcelain", "--untracked-files=all")
     if status:
         raise ValueError(
             "Restore target must have a pristine working tree; found existing changes"

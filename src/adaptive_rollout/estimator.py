@@ -398,7 +398,7 @@ def _write_json(path: Path, value: Any) -> None:
 
 
 def run_evaluation(
-    dataset_dir: Path,
+    dataset_dir: Path | list[Path],
     output_dir: Path,
     *,
     seed: int = 17,
@@ -408,11 +408,25 @@ def run_evaluation(
     critic_cache: Path | None = None,
     critic_max_new_calls: int = 0,
 ) -> Path:
-    dataset_dir = dataset_dir.expanduser().resolve()
-    examples = load_examples(dataset_dir)
+    dataset_dirs = (
+        [dataset_dir] if isinstance(dataset_dir, Path) else list(dataset_dir)
+    )
+    if not dataset_dirs:
+        raise ValueError("At least one dataset directory is required")
+    dataset_dirs = [path.expanduser().resolve() for path in dataset_dirs]
+    examples = [example for path in dataset_dirs for example in load_examples(path)]
     if not examples:
         raise ValueError("Dataset has no checkpoints with valid continuation outcomes")
-    dataset_values = _read_jsonl(dataset_dir / "checkpoint_values.jsonl")
+    checkpoint_identities = {
+        (example.task_id, example.checkpoint_fingerprint) for example in examples
+    }
+    if len(checkpoint_identities) != len(examples):
+        raise ValueError("Dataset inputs contain duplicate checkpoint examples")
+    dataset_values = [
+        row
+        for path in dataset_dirs
+        for row in _read_jsonl(path / "checkpoint_values.jsonl")
+    ]
     value_by_key = {_key(row): row for row in dataset_values}
     assignments = split_task_groups(
         examples, seed=seed, validation_fraction=validation_fraction
@@ -486,7 +500,20 @@ def run_evaluation(
         {predictor.name: predictor.to_dict() for predictor in predictors},
     )
     task_groups = sorted({example.task_group for example in examples})
-    exploratory = len(task_groups) < 3
+    limitations = []
+    if len(task_groups) == 1:
+        limitations.append(
+            "No independent task-level validation split is possible with one task group"
+        )
+    elif len(task_groups) < 5:
+        limitations.append(
+            "Fewer than five task groups are available; cross-task results are exploratory"
+        )
+    if any(example.valid_count < 3 for example in examples):
+        limitations.append(
+            "At least one checkpoint-budget cell has fewer than three independent outcomes"
+        )
+    exploratory = bool(limitations)
     success_count = sum(example.success_count for example in examples)
     continuation_count = sum(example.valid_count for example in examples)
     depths: dict[str, dict[str, int]] = {}
@@ -519,7 +546,8 @@ def run_evaluation(
     manifest = {
         "schema_version": ESTIMATOR_SCHEMA_VERSION,
         "feature_schema_version": FEATURE_SCHEMA_VERSION,
-        "dataset_dir": str(dataset_dir),
+        "dataset_dir": str(dataset_dirs[0]) if len(dataset_dirs) == 1 else None,
+        "dataset_dirs": [str(path) for path in dataset_dirs],
         "seed": seed,
         "validation_fraction": validation_fraction,
         "split_unit": "task_group",
@@ -552,15 +580,7 @@ def run_evaluation(
             "sampling_configs": list(sampling_configs.values()),
         },
         "exploratory": exploratory,
-        "limitations": (
-            [
-                "Fewer than three task groups are available; results are exploratory"
-                if len(task_groups) > 1
-                else "No independent task-level validation split is possible with one task group"
-            ]
-            if exploratory
-            else []
-        ),
+        "limitations": limitations,
         "unavailable_predictors": unavailable,
     }
     _write_json(output_dir / "evaluation_manifest.json", manifest)
@@ -617,7 +637,7 @@ def run_evaluation(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate prefix value estimators.")
-    parser.add_argument("--dataset", required=True, type=Path)
+    parser.add_argument("--dataset", action="append", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--validation-fraction", type=float, default=0.34)

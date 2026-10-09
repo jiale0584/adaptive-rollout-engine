@@ -4,6 +4,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -126,6 +127,17 @@ class FeatureExtractorTest(unittest.TestCase):
 
 
 class EstimatorTest(unittest.TestCase):
+    def test_rejects_same_checkpoint_across_experiment_identities(self) -> None:
+        example = make_example("task", "step-0003", (1,))
+        duplicate = replace(example, experiment_identity="another-experiment")
+        with tempfile.TemporaryDirectory() as temporary, patch(
+            "adaptive_rollout.estimator.load_examples",
+            side_effect=[[example], [duplicate]],
+        ):
+            root = Path(temporary)
+            with self.assertRaisesRegex(ValueError, "duplicate checkpoint"):
+                run_evaluation([root / "one", root / "two"], root / "out")
+
     def test_task_split_and_training_baselines(self) -> None:
         examples = [
             make_example("task-a", "a-1", (1, 1, 0, 0), offset=1),

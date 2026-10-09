@@ -323,13 +323,25 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
         path = Path(raw["path"]).expanduser()
         if not path.is_absolute():
             path = config_base / path
-        sources.append(EvidenceSource(path.resolve(), str(raw["role"])))
-    estimator = (
-        None
-        if strategy_name == "root"
-        else SmoothedEmpiricalBudgetEstimator.from_sources(
-            sources, prior_strength=float(config.get("prior_strength", 2.0))
+        sources.append(
+            EvidenceSource(
+                path.resolve(), str(raw["role"]), raw.get("continuations_sha256")
+            )
         )
+    task_allowlist = config.get("estimator_task_allowlist")
+    if config.get("formal_protocol") and strategy_name == "adaptive":
+        if not task_allowlist:
+            raise ValueError("Formal Adaptive runs require estimator_task_allowlist")
+        if not sources or any(source.sha256 is None for source in sources):
+            raise ValueError("Formal Adaptive runs require hash-pinned evidence sources")
+    estimator = (
+        SmoothedEmpiricalBudgetEstimator.from_sources(
+            sources,
+            prior_strength=float(config.get("prior_strength", 2.0)),
+            allowed_task_ids=set(task_allowlist) if task_allowlist is not None else None,
+        )
+        if strategy_name == "adaptive"
+        else None
     )
     total_budget = _budget(config["total_budget"])
     action_budget = _budget(config["action_budget"])
@@ -400,6 +412,12 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
         prefix_wall_seconds = raw.get("prefix_wall_seconds")
         if prefix_wall_seconds is not None and float(prefix_wall_seconds) < 0:
             raise ValueError("prefix_wall_seconds cannot be negative")
+        if (
+            config.get("formal_protocol")
+            and strategy_name != "root"
+            and prefix_wall_seconds is None
+        ):
+            raise ValueError("Formal checkpoint candidates require prefix_wall_seconds")
         candidates[candidate_id] = RuntimeCandidate(
             candidate_id=candidate_id,
             task_id=task_id,
@@ -485,6 +503,12 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
         input_tokens=int(prefix_usage["input_tokens"]),
         output_tokens=int(prefix_usage["output_tokens"]),
     )
+    formal_prefix_budget = config.get("prefix_budget")
+    if config.get("formal_protocol") and strategy_name != "root":
+        if formal_prefix_budget is None:
+            raise ValueError("Formal checkpoint runs require prefix_budget")
+        if not _budget_fits(prefix_budget, _budget(formal_prefix_budget)):
+            raise ValueError("Checkpoint prefix usage exceeds its formal prefix budget")
     if not _budget_fits(prefix_budget, total_budget):
         raise ValueError("Deduplicated checkpoint prefix usage exceeds total budget")
     remaining = _remaining_after(
@@ -681,18 +705,22 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                     features = {}
                     estimate = None
                 else:
-                    assert path is not None and estimator is not None
+                    assert path is not None
                     features = extract_prefix_features(
                         path, remaining_budget=budget_config, sampling_config=sampling
                     )
-                    estimate = estimator.estimate(
-                        BudgetQuery(
-                            task_id=candidate.task_id,
-                            checkpoint_fingerprint=fingerprint,
-                            model=model,
-                            sampling_config=sampling,
-                            budget=action_budget,
+                    estimate = (
+                        estimator.estimate(
+                            BudgetQuery(
+                                task_id=candidate.task_id,
+                                checkpoint_fingerprint=fingerprint,
+                                model=model,
+                                sampling_config=sampling,
+                                budget=action_budget,
+                            )
                         )
+                        if estimator is not None
+                        else None
                     )
                 controller_candidates.append(
                     ControllerCandidate(

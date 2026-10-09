@@ -1,6 +1,6 @@
 {
   "schema_version": "are-controller-task-candidates-v0.2",
-  "status": "cloud_environment_ready_checkpoint_preparation_pending",
+  "status": "development_checkpoints_ready_evaluation_checkpoints_pending",
   "checkpoint_steps": [3, 7, 12],
   "swebench_root": "~/Projects/SWE-bench_Pro-os",
   "model": "deepseek/deepseek-flash",
@@ -55,7 +55,8 @@
       "source_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
       "alibaba_image_status": "ready",
       "alibaba_template_status": "ready",
-      "checkpoint_status": "pending",
+      "checkpoint_status": "ready_step_3_7_12",
+      "checkpoint_source_run": "multitask-prefix-001-nodebb",
       "runtime_validation_status": "sandbox_and_empty_patch_verifier_ready",
       "compatibility_risk": "medium-high",
       "selection_reason": "Server-side JavaScript and a stateful local service add architecture and runtime diversity."
@@ -70,7 +71,8 @@
       "source_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59",
       "alibaba_image_status": "ready",
       "alibaba_template_status": "ready",
-      "checkpoint_status": "pending",
+      "checkpoint_status": "ready_step_3_7_12",
+      "checkpoint_source_run": "multitask-prefix-001-openlibrary",
       "runtime_validation_status": "root_rollout_and_empty_patch_verifier_ready",
       "compatibility_risk": "low",
       "selection_reason": "Fixture-heavy parser work differs from UI state and network-service configuration tasks."
@@ -121,6 +123,8 @@
     "environment_smoke_status": "all_five_ready",
     "residual_sandboxes_terminated": 0,
     "paid_sampling_approved": false,
-    "next_step": "prepare_step_3_7_12_checkpoints"
+    "development_checkpoint_result": "../runs/multitask-prefix-001/checkpoints",
+    "development_continuation_result": "../datasets/multitask-prefix-values-002",
+    "next_step": "freeze_code_then_prepare_evaluation_checkpoints_without_estimator_tuning"
   }
 }

@@ -185,6 +185,16 @@ def validate_dataset_config(
     prefix_cost = 0.0
     missing_checkpoint_count = 0
     maximum_incremental_cost = 0.0
+    collection_limits = config.get("collection_limits") or {}
+    if not isinstance(collection_limits, dict):
+        raise ValueError("collection_limits must be an object")
+    max_continuation_cost = collection_limits.get(
+        "max_continuation_model_cost_usd"
+    )
+    if max_continuation_cost is not None and max_continuation_cost <= 0:
+        raise ValueError(
+            "collection_limits.max_continuation_model_cost_usd must be greater than zero"
+        )
     for task in tasks:
         task_id = task.get("task_id")
         configured = task.get("checkpoints")
@@ -212,6 +222,15 @@ def validate_dataset_config(
                     raise ValueError("checkpoint continuations must be greater than zero")
                 budget = {**default_budget, **(checkpoint_config.get("budget") or {})}
                 _validate_budget(budget)
+                if (
+                    max_continuation_cost is not None
+                    and budget.get("remaining_cost_usd") is not None
+                    and float(budget["remaining_cost_usd"])
+                    > float(max_continuation_cost)
+                ):
+                    raise ValueError(
+                        "Continuation model-cost limit exceeds the configured cap"
+                    )
                 continuation_count += k
                 if budget.get("remaining_cost_usd") is not None:
                     maximum_incremental_cost += k * float(
@@ -247,6 +266,12 @@ def validate_dataset_config(
                 raise ValueError("checkpoint continuations must be greater than zero")
             budget = {**default_budget, **(checkpoint_config.get("budget") or {})}
             _validate_budget(budget)
+            if (
+                max_continuation_cost is not None
+                and budget.get("remaining_cost_usd") is not None
+                and float(budget["remaining_cost_usd"]) > float(max_continuation_cost)
+            ):
+                raise ValueError("Continuation model-cost limit exceeds the configured cap")
             continuation_count += k
             task_prefix_costs.append(float(manifest["agent"]["cost_usd"]))
             task_source_runs.add(manifest.get("run_id"))
@@ -272,6 +297,23 @@ def validate_dataset_config(
             prefix_cost += max(task_prefix_costs, default=0.0)
         else:
             prefix_cost += sum(task_prefix_costs)
+    configured_total_cost = (
+        prefix_cost + maximum_incremental_cost
+        if missing_checkpoint_count == 0
+        else None
+    )
+    hard_cost_limit = collection_limits.get("max_total_model_cost_usd")
+    if hard_cost_limit is not None:
+        if hard_cost_limit <= 0:
+            raise ValueError(
+                "collection_limits.max_total_model_cost_usd must be greater than zero"
+            )
+        if configured_total_cost is not None and configured_total_cost > float(
+            hard_cost_limit
+        ):
+            raise ValueError(
+                "Configured prefix plus continuation cost reservations exceed the hard limit"
+            )
     return {
         "valid": True,
         "sandbox_provider": config.get("sandbox_provider", "modal"),
@@ -290,12 +332,8 @@ def validate_dataset_config(
             prefix_cost if missing_checkpoint_count == 0 else None
         ),
         "configured_incremental_model_cost_limit_usd": maximum_incremental_cost,
-        "configured_budget_matched_model_cost_usd": (
-            prefix_cost + maximum_incremental_cost
-            if missing_checkpoint_count == 0
-            else None
-        ),
-        "hard_model_cost_upper_bound_usd": None,
+        "configured_budget_matched_model_cost_usd": configured_total_cost,
+        "reserved_model_cost_upper_bound_usd": hard_cost_limit,
         "cost_limit_semantics": "pre-request soft limit; one final request may overshoot",
         "checkpoints": checkpoints,
     }
@@ -328,11 +366,16 @@ def collect_dataset(
     if not isinstance(sampling, dict) or not isinstance(default_budget, dict):
         raise ValueError("sampling and budget must be objects")
     _validate_budget(default_budget)
-    validate_dataset_config(config, config_base=config_base)
+    validation = validate_dataset_config(config, config_base=config_base)
     collection_limits = config.get("collection_limits") or {}
     if not isinstance(collection_limits, dict):
         raise ValueError("collection_limits must be an object")
-    for field in ("max_observed_model_cost_usd", "max_observed_wall_seconds"):
+    for field in (
+        "max_observed_model_cost_usd",
+        "max_observed_wall_seconds",
+        "max_total_model_cost_usd",
+        "max_continuation_model_cost_usd",
+    ):
         value = collection_limits.get(field)
         if value is not None and value <= 0:
             raise ValueError(f"collection_limits.{field} must be greater than zero")
@@ -572,6 +615,7 @@ def collect_dataset(
                 observed_wall = sum(value[1] for value in observed)
                 max_cost = collection_limits.get("max_observed_model_cost_usd")
                 max_wall = collection_limits.get("max_observed_wall_seconds")
+                hard_cost = collection_limits.get("max_total_model_cost_usd")
                 if max_cost is not None and observed_cost >= max_cost:
                     raise RuntimeError(
                         f"Collection stopped at observed model cost ${observed_cost:.6f}"
@@ -579,6 +623,18 @@ def collect_dataset(
                 if max_wall is not None and observed_wall >= max_wall:
                     raise RuntimeError(
                         "Collection stopped at the configured observed wall-time limit"
+                    )
+                if (
+                    hard_cost is not None
+                    and budget.get("remaining_cost_usd") is not None
+                    and float(validation["shared_prefix_cost_usd"])
+                    + observed_cost
+                    + float(budget["remaining_cost_usd"])
+                    > float(hard_cost)
+                ):
+                    raise RuntimeError(
+                        "Collection stopped before the next reservation would exceed "
+                        "the total model-cost limit"
                     )
                 try:
                     summary = executor(
@@ -600,6 +656,9 @@ def collect_dataset(
                         / f"{branch_id}.rollout.json",
                         experiment_identity=identity,
                         checkpoint_fingerprint=fingerprint,
+                        regrade_exclude_paths=list(
+                            task.get("regrade_exclude_paths") or []
+                        ),
                         sandbox_provider=sandbox_provider,
                     )
                     branch_record_path = Path(summary["branch_record_path"])

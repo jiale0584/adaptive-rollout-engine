@@ -289,6 +289,29 @@ class PrefixValueDatasetTest(unittest.TestCase):
                 )
             self.assertEqual(limited_calls, 1)
 
+            reserved_config = {
+                **config,
+                "output_dir": "reserved-output",
+                "budget": {"remaining_cost_usd": 0.1},
+                "continuations_per_checkpoint": 2,
+                "collection_limits": {
+                    "max_total_model_cost_usd": 0.4,
+                    "max_continuation_model_cost_usd": 0.1,
+                },
+            }
+            with self.assertRaisesRegex(ValueError, "reservations exceed"):
+                validate_dataset_config(reserved_config, config_base=root)
+
+            per_continuation_config = {
+                **config,
+                "budget": {"remaining_cost_usd": 0.11},
+                "collection_limits": {
+                    "max_continuation_model_cost_usd": 0.1
+                },
+            }
+            with self.assertRaisesRegex(ValueError, "exceeds the configured cap"):
+                validate_dataset_config(per_continuation_config, config_base=root)
+
 
 if __name__ == "__main__":
     unittest.main()

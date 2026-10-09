@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import statistics
@@ -23,6 +24,7 @@ def _canonical(value: Any) -> str:
 class EvidenceSource:
     path: Path
     role: str
+    sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -74,17 +76,26 @@ class SmoothedEmpiricalBudgetEstimator:
         sources: Iterable[EvidenceSource],
         *,
         prior_strength: float = 2.0,
+        allowed_task_ids: set[str] | None = None,
     ) -> "SmoothedEmpiricalBudgetEstimator":
         records: list[dict[str, Any]] = []
         seen: set[tuple[Any, ...]] = set()
         for source in sources:
             path = source.path.expanduser().resolve() / "continuations.jsonl"
+            if source.sha256 is not None:
+                actual_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+                if actual_hash != source.sha256:
+                    raise ValueError(f"Evidence hash mismatch for {path}")
             for line in path.read_text(encoding="utf-8").splitlines():
                 row = json.loads(line)
                 if row.get("schema_version") != DATASET_SCHEMA_VERSION:
                     raise ValueError(f"Unsupported continuation schema in {path}")
                 if row.get("status") != "completed":
                     continue
+                if allowed_task_ids is not None and row.get("task_id") not in allowed_task_ids:
+                    raise ValueError(
+                        f"Evidence task is outside the allowed development set: {row.get('task_id')}"
+                    )
                 reward = row.get("value_reward")
                 if reward not in (0, 0.0, 1, 1.0):
                     raise ValueError("Budget estimator requires binary rewards in {0, 1}")

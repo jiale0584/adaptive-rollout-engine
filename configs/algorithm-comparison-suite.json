@@ -1,7 +1,10 @@
 {
-  "schema_version": "are-algorithm-comparison-suite-v0.2",
-  "status": "checkpoint_preparation",
+  "schema_version": "are-algorithm-comparison-suite-v0.3",
+  "status": "protocol_frozen_evaluation_checkpoint_preparation_pending",
+  "protocol_frozen_at": "2026-10-09",
   "experiment_seed": 20261009,
+  "replicate_seeds": [20261009, 20261010, 20261011],
+  "replicates_per_task_strategy": 3,
   "replicate_identity": "task_id-strategy-seed-replicate",
   "task_inventory": "controller-heterogeneous-tasks.json",
   "development_task_ids": [
@@ -23,38 +26,81 @@
     "result_schema": "are-controller-run-v0.2",
     "budget_scope": "complete_experiment_including_deduplicated_checkpoint_prefixes",
     "checkpoint_steps": [3, 7, 12],
+    "prefix_budget": {
+      "model_calls": 12,
+      "cost_usd": 0.03,
+      "wall_seconds": 1800,
+      "input_tokens": 1000000,
+      "output_tokens": 98304,
+      "max_output_tokens_per_call": 8192
+    },
     "total_budget": {
-      "model_calls": 60,
-      "cost_usd": 0.09,
-      "wall_seconds": 7200,
+      "model_calls": 72,
+      "cost_usd": 0.18,
+      "wall_seconds": 10800,
+      "input_tokens": 7000000,
+      "output_tokens": 700000,
       "max_output_tokens_per_call": 8192
     },
     "action_budget": {
       "model_calls": 10,
-      "cost_usd": 0.015,
-      "wall_seconds": 1200,
+      "cost_usd": 0.025,
+      "wall_seconds": 1500,
+      "input_tokens": 1000000,
+      "output_tokens": 81920,
       "max_output_tokens_per_call": 8192
     },
-    "post_rollout_wall_reserve_seconds": 240,
+    "root_action_budget": {
+      "model_calls": 12,
+      "cost_usd": 0.03,
+      "wall_seconds": 1800,
+      "input_tokens": 1000000,
+      "output_tokens": 98304,
+      "max_output_tokens_per_call": 8192
+    },
+    "max_action_cost_usd": 0.04,
+    "post_rollout_wall_reserve_seconds": 300,
     "max_concurrent_rollouts": 2
   },
   "strategies": {
     "root_sampling": {
       "entrypoint": "are-run-controller",
       "strategy": "root",
+      "formal_protocol": true,
       "status": "ready",
+      "max_actions": 6,
+      "early_stop": false,
+      "materialization_rule": "set action_budget to shared.root_action_budget and root_plan to six repeated root actions for the task candidate",
       "cost_rule": "charge every root model call"
     },
     "fixed_branching": {
       "entrypoint": "are-run-controller",
       "strategy": "fixed",
-      "status": "ready_after_checkpoints"
+      "formal_protocol": true,
+      "status": "ready_after_evaluation_checkpoints",
+      "max_actions": 6,
+      "early_stop": false,
+      "actions_per_checkpoint": {"step-0003": 2, "step-0007": 2, "step-0012": 2},
+      "plan_rule": "predeclare equal branch counts across Step 3, 7, and 12"
     },
     "adaptive_allocation": {
       "entrypoint": "are-run-controller",
       "strategy": "adaptive",
-      "status": "ready_after_checkpoints",
-      "estimator_training_task_policy": "development_tasks_only"
+      "formal_protocol": true,
+      "status": "ready_after_evaluation_checkpoints",
+      "max_actions": 6,
+      "early_stop": false,
+      "strategy_config": {
+        "exploration_weight": 0.25,
+        "cold_start_bonus": 0.15,
+        "continue_bonus": 0.05,
+        "feature_weight": 0.05,
+        "cost_weight": 0.1,
+        "minimum_score": 0.0,
+        "stop_on_success": false
+      },
+      "estimator_training_task_policy": "development_tasks_only",
+      "policy_freeze_rule": "no tuning after evaluation rewards are observed"
     }
   },
   "leakage_policy": {
@@ -67,5 +113,96 @@
       "policy tuning",
       "algorithm changes based on final reward"
     ]
+  },
+  "adaptive_estimator": {
+    "type": "smoothed_empirical_budget",
+    "prior_strength": 2.0,
+    "task_allowlist_field": "development_task_ids",
+    "evidence_sources": [
+      {
+        "path": "../evidence/prefix-values-sampling-004-budget-20",
+        "role": "formal_continuation",
+        "continuations_sha256": "5431414c95acae1ffb7d977f7de60fc0ee96680b92a27dc8cf3a51f36866bd28"
+      },
+      {
+        "path": "../evidence/multitask-prefix-values-002",
+        "role": "formal_continuation",
+        "continuations_sha256": "900f51e9ff98bd63cff4b4a0bd78b3a0e64db4d9b3b5ec23e0720ed7e45d1374"
+      }
+    ],
+    "materialization_rule": "copy evidence_sources, prior_strength, and development_task_ids as estimator_task_allowlist into every Adaptive controller config"
+  },
+  "prefix_accounting": {
+    "preparation": "one Step 3/7/12 trajectory per task-seed replicate",
+    "physical_reuse": "Fixed and Adaptive may share the same prepared trajectory within a task-seed replicate",
+    "comparison_charge": "charge the deduplicated prefix once to each Fixed and Adaptive strategy replicate",
+    "root_charge": "Root has no reused prefix and pays all calls from the pristine task",
+    "preparation_command_rule": "pass prefix_budget model calls, cost, and wall limits to checkpoint preparation",
+    "wall_rule": "copy preparation.end_to_end_wall_seconds into every candidate prefix_wall_seconds",
+    "protocol_deviation_rule": "a prefix above any reserved calls, cost, wall, input, or output dimension invalidates the task-seed replicate rather than reducing its six suffix actions"
+  },
+  "runtime_materialization": {
+    "unit_count": 27,
+    "required_common_fields": [
+      "experiment_id",
+      "swebench_root",
+      "output_dir",
+      "model",
+      "sampling",
+      "sandbox_provider",
+      "strategy",
+      "formal_protocol",
+      "total_budget",
+      "action_budget",
+      "max_actions",
+      "max_action_cost_usd",
+      "post_rollout_wall_reserve_seconds",
+      "max_concurrent_rollouts"
+    ],
+    "root_specific": ["root_tasks", "root_plan"],
+    "checkpoint_specific": ["candidates", "prefix_budget"],
+    "fixed_specific": ["fixed_plan"],
+    "adaptive_specific": [
+      "strategy_config",
+      "prior_strength",
+      "evidence_sources",
+      "estimator_task_allowlist"
+    ],
+    "validation_rule": "materialized configs must pass controller startup validation before any paid rollout"
+  },
+  "stopping": {
+    "normal": "run until the predeclared plan or aggregate calls, tokens, cost, or wall budget is exhausted",
+    "infrastructure": "finite regrade-only recovery; do not duplicate an ambiguous paid rollout",
+    "safety": "stop the experiment on aggregate cost or unrecoverable infrastructure failure",
+    "success": "do not stop early after success in the formal comparison"
+  },
+  "metrics": {
+    "primary": "task solved at least once within the complete-experiment budget",
+    "training_signal": "valid independent pristine-regrade outcomes only",
+    "secondary": [
+      "verified successes per model call",
+      "verified successes per model dollar",
+      "time to first verified success",
+      "valid outcome rate",
+      "model and sandbox cost",
+      "budget utilization"
+    ],
+    "excluded_as_probability_samples": [
+      "intermediate stop-time patch regrades",
+      "empty-patch smoke rewards",
+      "infrastructure failures"
+    ]
+  },
+  "statistics": {
+    "unit": "task-seed replicate",
+    "paired_factors": ["task_id", "replicate_seed"],
+    "reporting": "report every replicate and paired strategy deltas",
+    "intervals": "task-clustered bootstrap 95% intervals with all three evaluation tasks retained",
+    "small_sample_rule": "label results exploratory when fewer than three replicates complete per task-strategy"
+  },
+  "historical_data_policy": {
+    "sampling_002_003_004": "development evidence only; never substitute for the matched strategy comparison",
+    "multitask_prefix_values_002": "development evidence only",
+    "evaluation_rewards": "sealed until protocol, estimator, and controller versions are frozen"
   }
 }

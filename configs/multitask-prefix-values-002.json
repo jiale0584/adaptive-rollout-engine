@@ -1,0 +1,73 @@
+{
+  "experiment_id": "multitask-prefix-values-002",
+  "swebench_root": "~/Projects/SWE-bench_Pro-os",
+  "output_dir": "../datasets/multitask-prefix-values-002",
+  "model": "deepseek/deepseek-flash",
+  "sandbox_provider": "alibaba-e2b",
+  "sampling": {
+    "temperature": 0.7,
+    "max_tokens": 8192
+  },
+  "budget": {
+    "remaining_api_calls": 20,
+    "remaining_cost_usd": 0.025,
+    "remaining_wall_seconds": 1800
+  },
+  "continuations_per_checkpoint": 1,
+  "max_attempts_per_branch": 1,
+  "collection_limits": {
+    "max_observed_model_cost_usd": 0.2,
+    "max_total_model_cost_usd": 0.25,
+    "max_continuation_model_cost_usd": 0.04,
+    "max_observed_wall_seconds": 10800,
+    "stop_on_unrecoverable_failure": true,
+    "stop_on_retry_exhausted": true
+  },
+  "tasks": [
+    {
+      "task_id": "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+      "task_group": "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+      "regrade_exclude_paths": ["appendonlydir/**"],
+      "shared_prefix_trajectory": true,
+      "checkpoints": [
+        {
+          "checkpoint_id": "step-0003",
+          "expected_step": 3,
+          "path": "../runs/multitask-prefix-001/checkpoints/instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6/step-0003"
+        },
+        {
+          "checkpoint_id": "step-0007",
+          "expected_step": 7,
+          "path": "../runs/multitask-prefix-001/checkpoints/instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6/step-0007"
+        },
+        {
+          "checkpoint_id": "step-0012",
+          "expected_step": 12,
+          "path": "../runs/multitask-prefix-001/checkpoints/instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6/step-0012"
+        }
+      ]
+    },
+    {
+      "task_id": "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59",
+      "task_group": "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59",
+      "shared_prefix_trajectory": true,
+      "checkpoints": [
+        {
+          "checkpoint_id": "step-0003",
+          "expected_step": 3,
+          "path": "../runs/multitask-prefix-001/checkpoints/instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59/step-0003"
+        },
+        {
+          "checkpoint_id": "step-0007",
+          "expected_step": 7,
+          "path": "../runs/multitask-prefix-001/checkpoints/instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59/step-0007"
+        },
+        {
+          "checkpoint_id": "step-0012",
+          "expected_step": 12,
+          "path": "../runs/multitask-prefix-001/checkpoints/instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59/step-0012"
+        }
+      ]
+    }
+  ]
+}

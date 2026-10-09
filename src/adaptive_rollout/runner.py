@@ -222,6 +222,17 @@ def _validate_rollout_artifacts(job_dir: Path) -> dict[str, Any]:
     }
 
 
+def _restore_failed_before_model_usage(job_dir: Path) -> bool:
+    phase_paths = list(job_dir.glob("*/agent/checkpoint-phase.json"))
+    if len(phase_paths) != 1:
+        return False
+    try:
+        phase = json.loads(phase_paths[0].read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return phase.get("failure_stage") == "restore" and phase.get("api_calls") is None
+
+
 def _write_json_atomic(path: Path, value: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -278,11 +289,17 @@ def plan_checkpoint_preparation(
     out_root: Path,
     model: str,
     sampling_config: dict[str, Any],
+    prefix_cost_usd: float | None = None,
+    prefix_wall_seconds: float | None = None,
     sandbox_provider: str = DEFAULT_SANDBOX_PROVIDER,
 ) -> dict[str, Any]:
     steps = sorted(set(checkpoint_steps))
     if not steps or any(step <= 0 for step in steps):
         raise ValueError("checkpoint_steps must contain positive integers")
+    if prefix_cost_usd is not None and prefix_cost_usd <= 0:
+        raise ValueError("prefix_cost_usd must be greater than zero")
+    if prefix_wall_seconds is not None and prefix_wall_seconds <= 0:
+        raise ValueError("prefix_wall_seconds must be greater than zero")
     swebench_root = swebench_root.expanduser().resolve()
     task_dir = swebench_root / "v2" / "tasks" / task_id
     if not task_dir.is_dir():
@@ -295,6 +312,8 @@ def plan_checkpoint_preparation(
         "checkpoint_steps": steps,
         "stop_after_step": steps[-1],
         "maximum_prefix_api_calls": steps[-1],
+        "maximum_prefix_cost_usd": prefix_cost_usd,
+        "maximum_prefix_wall_seconds": prefix_wall_seconds,
         "sandbox_provider": sandbox_provider,
         "sandbox_jobs": 1,
         "checkpoint_root": str(checkpoint_root),
@@ -313,6 +332,8 @@ def prepare_checkpoints(
     swebench_root: Path,
     out_root: Path,
     sampling_config: dict[str, Any],
+    prefix_cost_usd: float | None = None,
+    prefix_wall_seconds: float | None = None,
     sandbox_provider: str = DEFAULT_SANDBOX_PROVIDER,
 ) -> Path:
     plan = plan_checkpoint_preparation(
@@ -322,6 +343,8 @@ def prepare_checkpoints(
         out_root=out_root,
         model=model,
         sampling_config=sampling_config,
+        prefix_cost_usd=prefix_cost_usd,
+        prefix_wall_seconds=prefix_wall_seconds,
         sandbox_provider=sandbox_provider,
     )
     api_key = os.environ.get("DEEPSEEK_API_KEY")
@@ -339,6 +362,7 @@ def prepare_checkpoints(
         (str(project_root / "src"), str(swebench_root / "v2" / "tooling"))
     )
     checkpoint_job_name = f"{job_name}-checkpoint"
+    preparation_started = time.monotonic()
     try:
         checkpoint_job_dir = _run_harbor(
             swebench_root=swebench_root,
@@ -353,6 +377,17 @@ def prepare_checkpoints(
                 f"checkpoint_step={plan['stop_after_step']}",
                 "checkpoint_every=1",
                 f"sampling_config={json.dumps(sampling_config, separators=(',', ':'))}",
+                f"remaining_api_calls={plan['maximum_prefix_api_calls']}",
+                *(
+                    [f"remaining_cost_usd={prefix_cost_usd}"]
+                    if prefix_cost_usd is not None
+                    else []
+                ),
+                *(
+                    [f"remaining_wall_seconds={prefix_wall_seconds}"]
+                    if prefix_wall_seconds is not None
+                    else []
+                ),
             ],
             agent_env=[
                 "DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}",
@@ -382,6 +417,14 @@ def prepare_checkpoints(
             shutil.copytree(persisted, destination)
         prepared.append({"step": step, "path": str(destination)})
 
+    end_to_end_wall_seconds = time.monotonic() - preparation_started
+    final_manifest, _ = load_checkpoint(Path(prepared[-1]["path"]))
+    observed_cost = float((final_manifest.get("agent") or {}).get("cost_usd", 0.0))
+    if prefix_cost_usd is not None and observed_cost > prefix_cost_usd:
+        raise RuntimeError("Checkpoint prefix exceeded its model-cost protocol budget")
+    if prefix_wall_seconds is not None and end_to_end_wall_seconds > prefix_wall_seconds:
+        raise RuntimeError("Checkpoint prefix exceeded its end-to-end wall protocol budget")
+
     manifest_path = checkpoint_root / "preparation.json"
     _write_json_atomic(
         manifest_path,
@@ -389,6 +432,8 @@ def prepare_checkpoints(
             **plan,
             "status": "completed",
             "harbor_job": checkpoint_job_name,
+            "end_to_end_wall_seconds": end_to_end_wall_seconds,
+            "observed_model_cost_usd": observed_cost,
             "checkpoints": prepared,
         },
     )
@@ -414,6 +459,7 @@ def run_checkpoint_continuation(
     continuation_state_path: Path | None = None,
     experiment_identity: str | None = None,
     checkpoint_fingerprint: str | None = None,
+    regrade_exclude_paths: list[str] | None = None,
     sandbox_provider: str = DEFAULT_SANDBOX_PROVIDER,
 ) -> tuple[dict[str, Any], Path, Path]:
     """Run one independently restored continuation and its pristine regrade."""
@@ -497,18 +543,19 @@ def run_checkpoint_continuation(
             try:
                 artifacts = _validate_rollout_artifacts(failed_job_dir)
             except ContinuationFailure:
+                restore_failed = _restore_failed_before_model_usage(failed_job_dir)
                 has_trajectory = failed_job_dir.exists() and any(
                     failed_job_dir.glob("*/agent/trajectory.json")
                 )
                 stage = (
                     "artifact_retrieval_failure"
-                    if has_trajectory
+                    if has_trajectory and not restore_failed
                     else "rollout_execution_failure"
                 )
                 raise ContinuationFailure(
                     str(exc),
                     stage=stage,
-                    recoverable=not has_trajectory,
+                    recoverable=restore_failed or not has_trajectory,
                     partial={
                         "rollout_wall_seconds": time.monotonic() - rollout_started
                     },
@@ -516,7 +563,17 @@ def run_checkpoint_continuation(
             branch_job_dir = failed_job_dir
         rollout_seconds = time.monotonic() - rollout_started
         if artifacts is None:
-            artifacts = _validate_rollout_artifacts(branch_job_dir)
+            try:
+                artifacts = _validate_rollout_artifacts(branch_job_dir)
+            except ContinuationFailure as exc:
+                if _restore_failed_before_model_usage(branch_job_dir):
+                    raise ContinuationFailure(
+                        str(exc),
+                        stage="rollout_execution_failure",
+                        recoverable=True,
+                        partial={"rollout_wall_seconds": rollout_seconds},
+                    ) from exc
+                raise
         state = {
             "schema_version": "are-rollout-state-v0.1",
             "status": "rollout_complete",
@@ -539,6 +596,14 @@ def run_checkpoint_continuation(
     phase_result = artifacts["phase_result"]
     regrade_job_name = f"{job_name}-{branch_id}-regrade"
     regrade_started = time.monotonic()
+    regrade_agent = "patch_replay:PatchReplayAgent"
+    regrade_kwargs = [f"source_job=jobs/{branch_job_name}"]
+    if regrade_exclude_paths:
+        regrade_agent = "adaptive_rollout.patch_replay_agent:FilteredPatchReplayAgent"
+        regrade_kwargs.append(
+            "exclude_paths="
+            + json.dumps(regrade_exclude_paths, separators=(",", ":"))
+        )
     try:
         regrade_job_dir = _run_harbor(
             swebench_root=swebench_root,
@@ -546,8 +611,8 @@ def run_checkpoint_continuation(
             task_id=task_id,
             model="replay",
             job_name=regrade_job_name,
-            agent="patch_replay:PatchReplayAgent",
-            agent_kwargs=[f"source_job=jobs/{branch_job_name}"],
+            agent=regrade_agent,
+            agent_kwargs=regrade_kwargs,
             sandbox_provider=sandbox_provider,
             timeout_seconds=harbor_timeout(),
         )
@@ -1251,6 +1316,8 @@ def main() -> None:
         default="{}",
         help="JSON model sampling kwargs used for checkpoint preparation",
     )
+    parser.add_argument("--prefix-cost-usd", type=float)
+    parser.add_argument("--prefix-wall-seconds", type=float)
     parser.add_argument(
         "--dry-run",
         action="store_true",
@@ -1284,6 +1351,8 @@ def main() -> None:
             out_root=preparation_root,
             model=args.model,
             sampling_config=sampling_config,
+            prefix_cost_usd=args.prefix_cost_usd,
+            prefix_wall_seconds=args.prefix_wall_seconds,
             sandbox_provider=args.sandbox_provider,
         )
         if args.dry_run:
@@ -1297,6 +1366,8 @@ def main() -> None:
             swebench_root=args.swebench_root,
             out_root=preparation_root,
             sampling_config=sampling_config,
+            prefix_cost_usd=args.prefix_cost_usd,
+            prefix_wall_seconds=args.prefix_wall_seconds,
             sandbox_provider=args.sandbox_provider,
         )
         print(f"Checkpoint preparation created: {output}")

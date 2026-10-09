@@ -1,12 +1,18 @@
 from __future__ import annotations
 
 import unittest
+import hashlib
+import json
+import tempfile
+from pathlib import Path
 
 from adaptive_rollout.budget_estimator import (
     BudgetQuery,
+    EvidenceSource,
     SmoothedEmpiricalBudgetEstimator,
 )
 from adaptive_rollout.controller import RemainingBudget
+from adaptive_rollout.dataset import DATASET_SCHEMA_VERSION
 
 
 def observation(
@@ -84,3 +90,34 @@ class BudgetEstimatorTest(unittest.TestCase):
         )
         self.assertEqual(estimate.sample_count, 1)
         self.assertEqual(estimate.successes, 1)
+
+    def test_sources_enforce_hash_and_task_allowlist(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            dataset = Path(temporary)
+            row = {
+                **observation(1),
+                "schema_version": DATASET_SCHEMA_VERSION,
+                "status": "completed",
+                "experiment_id": "experiment",
+                "checkpoint_id": "step-0003",
+                "branch_id": "branch",
+                "attempt": 1,
+            }
+            contents = json.dumps(row) + "\n"
+            (dataset / "continuations.jsonl").write_text(contents)
+            digest = hashlib.sha256(contents.encode()).hexdigest()
+
+            estimator = SmoothedEmpiricalBudgetEstimator.from_sources(
+                [EvidenceSource(dataset, "formal_continuation", digest)],
+                allowed_task_ids={"task"},
+            )
+            self.assertEqual(len(estimator.records), 1)
+            with self.assertRaisesRegex(ValueError, "outside the allowed"):
+                SmoothedEmpiricalBudgetEstimator.from_sources(
+                    [EvidenceSource(dataset, "formal_continuation", digest)],
+                    allowed_task_ids={"another-task"},
+                )
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                SmoothedEmpiricalBudgetEstimator.from_sources(
+                    [EvidenceSource(dataset, "formal_continuation", "0" * 64)]
+                )

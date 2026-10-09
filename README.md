@@ -22,10 +22,13 @@ Implemented:
 8. Executable Fixed/Adaptive Budget-Aware Controller with smoothed empirical value estimates, online BRANCH/CONTINUE/STOP decisions, bounded parallel execution, and reserved plus observed budget accounting.
 9. Root Sampling through the same Controller budget, retry, cleanup, pristine-regrade, and `are-controller-run-v0.2` result path as Fixed and Adaptive.
 10. Reproducible Alibaba environment preparation with image-reference provenance, template/sandbox startup, empty-patch verifier smoke checks, and finite cleanup.
+11. Four-development-task, matched 20-call Prefix Value evidence with task-group evaluation and a frozen three-strategy held-out comparison protocol.
 
 The prior local Ansible baseline and two fixed branches each received rollout and pristine-regrade reward `1.0`. These are local experiment results, not a broad benchmark claim. Raw runs are intentionally excluded from Git because they contain large trajectories, sandbox artifacts, and local paths.
 
 The first 12-continuation prefix-value pilot is summarized in `docs/pilot-001-summary.md`. It produced six valid all-success outcomes and six infrastructure failures, so its estimator results are explicitly exploratory and do not establish generalization.
+
+The four-development-task evidence, restore incident audit, leakage analysis, and frozen held-out protocol are recorded in `docs/multitask-prefix-values-001.md`.
 
 Not implemented yet: Failure Localization and Counterfactual Recovery.
 
@@ -276,6 +279,8 @@ uv run are-evaluate-prefix-values \
   --seed 17 \
   --validation-fraction 0.34
 ```
+
+Repeat `--dataset` to evaluate compatible formal datasets together while retaining task-group splits. Inputs with duplicate checkpoint identities are rejected.
 
 Outputs:
 
