@@ -1,0 +1,69 @@
+{
+  "schema_version": "are-controller-task-candidates-v0.1",
+  "status": "static_ready_unmirrored",
+  "checkpoint_steps": [3, 7, 12],
+  "default_suffix_budget": {
+    "model_calls": 20,
+    "cost_usd": 0.025,
+    "wall_seconds": 1800,
+    "max_output_tokens_per_call": 8192
+  },
+  "tasks": [
+    {
+      "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "repository": "ansible/ansible",
+      "language": "Python",
+      "task_type": "inventory behavior and validation",
+      "test_framework": "ansible-test units / pytest on Python 3.9",
+      "runtime_dependencies": ["Python 3.9", "ansible-test"],
+      "compatibility_risk": "medium",
+      "selection_reason": "Large plugin-based automation framework with custom test tooling, unlike Element and Flipt."
+    },
+    {
+      "task_id": "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+      "repository": "NodeBB/NodeBB",
+      "language": "JavaScript",
+      "task_type": "Redis-backed database operation correctness",
+      "test_framework": "Mocha",
+      "runtime_dependencies": ["Node.js", "Redis daemon"],
+      "compatibility_risk": "medium-high",
+      "selection_reason": "Server-side JavaScript and a stateful local service add architecture and runtime diversity."
+    },
+    {
+      "task_id": "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59",
+      "repository": "internetarchive/openlibrary",
+      "language": "Python",
+      "task_type": "MARC structured-data parser parity",
+      "test_framework": "pytest with binary/XML fixtures",
+      "runtime_dependencies": ["Python", "checked-in MARC fixtures"],
+      "compatibility_risk": "low",
+      "selection_reason": "Fixture-heavy parser work differs from UI state and network-service configuration tasks."
+    },
+    {
+      "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24",
+      "repository": "qutebrowser/qutebrowser",
+      "language": "Python",
+      "task_type": "ELF parser and QtWebEngine version model",
+      "test_framework": "pytest / Hypothesis / Qt",
+      "runtime_dependencies": ["PyQt", "QtWebEngine", "Xvfb"],
+      "compatibility_risk": "high",
+      "selection_reason": "Desktop GUI and binary parsing provide the strongest system-library diversity."
+    },
+    {
+      "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07",
+      "repository": "future-architect/vuls",
+      "language": "Go",
+      "task_type": "CycloneDX/PURL package identifier parsing",
+      "test_framework": "go test",
+      "runtime_dependencies": ["Go toolchain"],
+      "compatibility_risk": "low-medium",
+      "selection_reason": "Security/SBOM domain and multi-ecosystem parsing diversify task semantics despite sharing Go with Flipt."
+    }
+  ],
+  "preflight_requirements": [
+    "Verify task.toml, instruction, Dockerfile, verifier scripts, parser, and checksums.",
+    "Mirror each GHCR image to the Alibaba registry and record the resolved source digest.",
+    "Build one reusable Alibaba template per image without starting paid model rollouts.",
+    "Run empty-Patch verifier and toolchain smoke checks before Phase A checkpoint preparation."
+  ]
+}

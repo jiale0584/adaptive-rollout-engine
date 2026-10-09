@@ -4,7 +4,7 @@ Adaptive Rollout Engine is a research runtime for long-horizon coding agents bui
 
 - Stateful branching from rehydratable agent checkpoints
 - Counterfactual prefix value estimation from real environment outcomes
-- Budget-aware rollout allocation (planned)
+- Budget-aware fixed and adaptive rollout allocation
 
 The current integration targets SWE-bench Pro V2, Harbor, Modal or Alibaba Agent Sandbox, mini-swe-agent, and DeepSeek Flash. It records repository state, conversation state, runtime budget state, trajectories, patches, rewards, pristine regrades, and cost metadata.
 
@@ -19,15 +19,13 @@ Implemented:
 5. Counterfactual Prefix Value Dataset collection and checkpoint-level value aggregation.
 6. Prefix-only feature extraction, constant/logistic/LLM-critic estimators, and grouped evaluation.
 7. Alibaba Agent Sandbox integration through Harbor, including remote ACR image preparation and a real checkpoint/branch/regrade canary.
+8. Executable Fixed/Adaptive Budget-Aware Controller with smoothed empirical value estimates, online BRANCH/CONTINUE/STOP decisions, and observed budget accounting.
 
 The prior local Ansible baseline and two fixed branches each received rollout and pristine-regrade reward `1.0`. These are local experiment results, not a broad benchmark claim. Raw runs are intentionally excluded from Git because they contain large trajectories, sandbox artifacts, and local paths.
 
 The first 12-continuation prefix-value pilot is summarized in `docs/pilot-001-summary.md`. It produced six valid all-success outcomes and six infrastructure failures, so its estimator results are explicitly exploratory and do not establish generalization.
 
-Not implemented yet:
-
-- Adaptive rollout controller
-- Failure Localization and Counterfactual Recovery
+Not implemented yet: Failure Localization and Counterfactual Recovery.
 
 ## Architecture
 
@@ -187,6 +185,17 @@ uv run are-build-budget-values \
 
 Rows represent `V(s, b) = P(success | checkpoint state s, remaining budget b)` and retain the model, sampling policy, call/cost/time budget, observed reward count, termination outcomes, and actual call/token/cost/time usage. An empirical rate is only a sample statistic; it is not treated as a reliable probability when replication is insufficient.
 
+## Budget-Aware Controller
+
+Run a Fixed or Adaptive controller against real checkpoint continuations with:
+
+```bash
+set -a; source ~/secrets.env; set +a
+uv run are-run-controller --config configs/controller-acceptance-001.json
+```
+
+The controller persists its selected action before launching Harbor, executes one bounded suffix segment through `run_checkpoint_continuation`, waits for pristine regrade, updates calls/tokens/model cost/wall budget, and then makes the next decision. `BRANCH` restores the configured checkpoint independently; `CONTINUE` is legal only from the final checkpoint actually produced by a completed segment; `STOP` launches nothing. Fixed and Adaptive configurations use the same runtime and accounting output schema.
+
 ### Dataset Files
 
 `continuations.jsonl` contains one record per attempted continuation, including:
@@ -286,4 +295,4 @@ It verifies checkpoint identity sharing, branch count, reward aggregation, exclu
 
 ## Roadmap
 
-The next stage is a Budget-Aware Controller. It can consume any predictor implementing `predict(PrefixExample) -> float`, use recorded remaining-budget features, and retain `task_group`/checkpoint identity solely for grouping and traceability.
+The next stage is heterogeneous checkpoint preparation and replicated crossed-budget collection for Controller evaluation. Root Sampling also needs the same root-level budget controls and result schema before a fair Fixed/Adaptive/Root comparison.

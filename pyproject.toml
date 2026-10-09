@@ -11,6 +11,7 @@ dependencies = [
 are-run = "adaptive_rollout.runner:main"
 are-collect-prefix-values = "adaptive_rollout.dataset:main"
 are-build-budget-values = "adaptive_rollout.budget_values:main"
+are-run-controller = "adaptive_rollout.controller_runtime:main"
 are-extract-prefix-features = "adaptive_rollout.features:main"
 are-evaluate-prefix-values = "adaptive_rollout.estimator:main"
 are-prepare-alibaba-images = "adaptive_rollout.alibaba_images:main"

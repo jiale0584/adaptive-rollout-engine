@@ -160,3 +160,5 @@ Task diversity has the highest next marginal value because two repositories cann
 - Intermediate Harbor regrades: `~/Projects/SWE-bench_Pro-os/jobs/prefix-values-sampling-004-intermediate-*-regrade/`
 
 No 25-call paid continuations, Estimator training, Controller implementation, Modal setup, or large Expansion was performed. Alibaba reported zero active sandboxes after the study; reusable templates and mirrored images were retained.
+
+The subsequent executable Controller v1, real BRANCH/CONTINUE/STOP acceptance, estimator implementation, and heterogeneous task preparation are documented in `docs/budget-controller-v1.md`. Sampling 004 records remain unchanged.

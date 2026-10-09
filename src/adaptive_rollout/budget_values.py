@@ -25,6 +25,7 @@ def aggregate_budget_values(records: Iterable[dict[str, Any]]) -> list[dict[str,
         key = (
             record["task_id"],
             record["checkpoint_fingerprint"],
+            record["model"],
             budget.get("remaining_api_calls"),
             budget.get("remaining_cost_usd"),
             budget.get("remaining_wall_seconds"),
