@@ -1,7 +1,12 @@
-name: Mirror Element SWE-bench image
+name: Mirror SWE-bench image
 
 on:
   workflow_dispatch:
+    inputs:
+      task_id:
+        description: SWE-bench Pro task ID
+        required: true
+        default: instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan
 
 permissions:
   contents: read
@@ -11,8 +16,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      SOURCE_IMAGE: ghcr.io/scaleapi/swe-bench_pro-v2:instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan
-      TARGET_TAG: instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan
+      SOURCE_IMAGE: ghcr.io/scaleapi/swe-bench_pro-v2:${{ inputs.task_id }}
+      TARGET_TAG: ${{ inputs.task_id }}
       ACR_REGISTRY: ${{ secrets.ACR_REGISTRY }}
       ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
       ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
