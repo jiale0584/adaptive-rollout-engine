@@ -20,9 +20,10 @@ Implemented:
 6. Prefix-only feature extraction, constant/logistic/LLM-critic estimators, and grouped evaluation.
 7. Alibaba Agent Sandbox integration through Harbor, including remote ACR image preparation and a real checkpoint/branch/regrade canary.
 8. Executable Fixed/Adaptive Budget-Aware Controller with smoothed empirical value estimates, online BRANCH/CONTINUE/STOP decisions, bounded parallel execution, and reserved plus observed budget accounting.
-9. Root Sampling through the same Controller budget, retry, cleanup, pristine-regrade, and `are-controller-run-v0.2` result path as Fixed and Adaptive.
+9. Root Sampling through the same Controller budget, retry, cleanup, pristine-regrade, and result path as Fixed and Adaptive.
 10. Reproducible Alibaba environment preparation with image-reference provenance, template/sandbox startup, empty-patch verifier smoke checks, and finite cleanup.
 11. Four-development-task, matched 20-call Prefix Value evidence with task-group evaluation and a frozen three-strategy held-out comparison protocol.
+12. TRACE-style and cost-aware reward-contrast allocation with exact small-budget enumeration, online tree-backed updates, explicit trajectory lineage, and RL-oriented proxy metrics in `are-controller-run-v0.3`.
 
 The prior local Ansible baseline and two fixed branches each received rollout and pristine-regrade reward `1.0`. These are local experiment results, not a broad benchmark claim. Raw runs are intentionally excluded from Git because they contain large trajectories, sandbox artifacts, and local paths.
 
@@ -41,7 +42,9 @@ Not implemented yet: Failure Localization and Counterfactual Recovery.
 - `alibaba_e2b.py`: narrow Harbor E2B compatibility adapter for Alibaba template naming, build semantics, and mirrored images.
 - `image_refs.py`: deterministic Alibaba-safe image tags shared by the adapter and image workflow.
 - `runner.py`: rollout, fixed branching, pristine regrade, and reusable continuation execution.
-- `controller_runtime.py`: unified Root/Fixed/Adaptive scheduling, reservations, recovery, and result accounting.
+- `controller_runtime.py`: unified Root/Fixed/Adaptive/Contrastive scheduling, reservations, recovery, tree lineage, and result accounting.
+- `contrastive.py`: TRACE root/prefix utilities, exact discrete allocation, and the cost-aware resource extension.
+- `rl_metrics.py`: mixed-reward and success/failure-pair training-signal proxy metrics.
 - `task_preparation.py`: bounded parallel image/template/sandbox/verifier environment smoke checks.
 - `ingest.py`: normalizes Harbor artifacts into run records.
 - `dataset.py`: batch continuation collector, resume logic, aggregation, and JSONL export.
@@ -213,7 +216,7 @@ set -a; source ~/secrets.env; set +a
 uv run are-run-controller --config configs/controller-acceptance-001.json
 ```
 
-The controller persists each selected action before launching Harbor and runs up to `max_concurrent_rollouts` independent actions (default `1`). Calls, cost, wall time, and configured token envelopes are reserved before submission and settled against actual usage after pristine regrade. `ROOT` starts from the pristine task and charges every call. `BRANCH` restores the configured checkpoint independently; `CONTINUE` is legal only from the final checkpoint actually produced by a completed segment. Root, Fixed, and Adaptive use the same worker pool, verifier, finite retry, experiment-scoped cleanup, and `are-controller-run-v0.2` accounting path. See `docs/parallel-controller-acceptance.md` for real Alibaba acceptance evidence.
+The controller persists each selected action before launching Harbor and runs up to `max_concurrent_rollouts` independent actions (default `1`). Calls, cost, wall time, and configured token envelopes are reserved before submission and settled against actual usage after pristine regrade. `ROOT` starts from the pristine task and charges every call. `BRANCH` restores the configured checkpoint independently; `CONTINUE` is legal only from the final checkpoint actually produced by a completed segment. All strategies use the same worker pool, verifier, finite retry, experiment-scoped cleanup, and current `are-controller-run-v0.3` accounting path. Historical acceptance artifacts remain `v0.2`. See `docs/parallel-controller-acceptance.md` for real Alibaba acceptance evidence.
 
 ### Dataset Files
 

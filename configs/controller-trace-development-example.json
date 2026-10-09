@@ -1,0 +1,79 @@
+{
+  "experiment_id": "trace-contrastive-development-example",
+  "experiment_seed": 20261009,
+  "swebench_root": "~/Projects/SWE-bench_Pro-os",
+  "output_dir": "../datasets/trace-contrastive-development-example",
+  "model": "deepseek/deepseek-flash",
+  "sampling": {"temperature": 0.7, "max_tokens": 8192},
+  "sandbox_provider": "alibaba-e2b",
+  "strategy": "trace_contrastive",
+  "candidate_origin": "checkpoint",
+  "strategy_config": {
+    "online_prior_strength": 2.0,
+    "update_probability_from_observations": true,
+    "allow_continue": true
+  },
+  "total_budget": {
+    "model_calls": 42,
+    "cost_usd": 0.085,
+    "wall_seconds": 6300,
+    "input_tokens": 4000000,
+    "output_tokens": 350000,
+    "max_output_tokens_per_call": 8192
+  },
+  "action_budget": {
+    "model_calls": 10,
+    "cost_usd": 0.025,
+    "wall_seconds": 1500,
+    "input_tokens": 1000000,
+    "output_tokens": 81920,
+    "max_output_tokens_per_call": 8192
+  },
+  "post_rollout_wall_reserve_seconds": 300,
+  "max_actions": 3,
+  "max_concurrent_rollouts": 2,
+  "max_branches_per_candidate": 3,
+  "max_continuations_per_candidate": 2,
+  "prior_strength": 2.0,
+  "estimator_task_allowlist": [
+    "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+    "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+    "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+    "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59"
+  ],
+  "evidence_sources": [
+    {
+      "path": "../evidence/prefix-values-sampling-004-budget-20",
+      "role": "formal_continuation",
+      "continuations_sha256": "5431414c95acae1ffb7d977f7de60fc0ee96680b92a27dc8cf3a51f36866bd28"
+    },
+    {
+      "path": "../evidence/multitask-prefix-values-002",
+      "role": "formal_continuation",
+      "continuations_sha256": "900f51e9ff98bd63cff4b4a0bd78b3a0e64db4d9b3b5ec23e0720ed7e45d1374"
+    }
+  ],
+  "candidates": [
+    {
+      "candidate_id": "nodebb-step-0003",
+      "task_id": "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+      "checkpoint_id": "step-0003",
+      "expected_step": 3,
+      "checkpoint_path": "../runs/multitask-prefix-001/checkpoints/instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6/step-0003"
+    },
+    {
+      "candidate_id": "nodebb-step-0007",
+      "task_id": "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+      "checkpoint_id": "step-0007",
+      "expected_step": 7,
+      "checkpoint_path": "../runs/multitask-prefix-001/checkpoints/instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6/step-0007"
+    },
+    {
+      "candidate_id": "nodebb-step-0012",
+      "task_id": "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+      "checkpoint_id": "step-0012",
+      "expected_step": 12,
+      "checkpoint_path": "../runs/multitask-prefix-001/checkpoints/instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6/step-0012"
+    }
+  ]
+}

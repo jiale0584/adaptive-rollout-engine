@@ -22,11 +22,15 @@ from adaptive_rollout.budget_estimator import (
 from adaptive_rollout.checkpoint import load_checkpoint
 from adaptive_rollout.controller import (
     AdaptiveAllocationController,
+    BudgetValueEstimate,
+    CostAwareContrastiveController,
     ControllerCandidate,
     ControllerContext,
     FixedAllocationController,
     RemainingBudget,
+    TraceContrastiveController,
 )
+from adaptive_rollout.contrastive import IncrementalActionCost
 from adaptive_rollout.dataset import checkpoint_fingerprint
 from adaptive_rollout.features import extract_prefix_features
 from adaptive_rollout.runner import (
@@ -36,9 +40,10 @@ from adaptive_rollout.runner import (
     run_root_rollout,
     validate_sandbox_provider,
 )
+from adaptive_rollout.rl_metrics import compute_rl_oriented_metrics
 
 
-CONTROLLER_RUN_SCHEMA_VERSION = "are-controller-run-v0.2"
+CONTROLLER_RUN_SCHEMA_VERSION = "are-controller-run-v0.3"
 
 
 def _now() -> str:
@@ -59,6 +64,10 @@ def _write_json(path: Path, value: Any) -> None:
 def _identity(value: Any) -> str:
     encoded = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(encoded).hexdigest()
+
+
+def _tree_node_id(candidate_id: str, fingerprint: str) -> str:
+    return f"node-{_identity({'candidate_id': candidate_id, 'fingerprint': fingerprint})[:16]}"
 
 
 def _budget(value: dict[str, Any]) -> RemainingBudget:
@@ -162,6 +171,11 @@ class RuntimeCandidate:
     continuation_count: int = 0
     rewards: list[float] = field(default_factory=list)
     latest_path: Path | None = None
+    latest_node_id: str | None = None
+    root_success_probability: float | None = None
+    root_probability_source: str | None = None
+    factual_reward: float | None = None
+    factual_reward_provenance: str | None = None
 
 
 @dataclass
@@ -178,6 +192,8 @@ class RuntimeAction:
     experiment_identity: str
     decision_path: Path
     decision_record: dict[str, Any]
+    parent_node_id: str
+    contrast_group_id: str
     attempts: int = 0
     retry_wall_seconds: float = 0.0
 
@@ -316,8 +332,22 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
     )
 
     strategy_name = str(config.get("strategy", "adaptive"))
-    if strategy_name not in {"root", "fixed", "adaptive"}:
-        raise ValueError("strategy must be 'root', 'fixed', or 'adaptive'")
+    contrastive_strategies = {"trace_contrastive", "cost_aware_contrastive"}
+    if strategy_name not in {"root", "fixed", "adaptive", *contrastive_strategies}:
+        raise ValueError(
+            "strategy must be 'root', 'fixed', 'adaptive', "
+            "'trace_contrastive', or 'cost_aware_contrastive'"
+        )
+    candidate_origin = str(
+        config.get("candidate_origin", "root" if strategy_name == "root" else "checkpoint")
+    )
+    if candidate_origin not in {"root", "checkpoint"}:
+        raise ValueError("candidate_origin must be 'root' or 'checkpoint'")
+    if strategy_name in {"root", "fixed", "adaptive"}:
+        expected_origin = "root" if strategy_name == "root" else "checkpoint"
+        if candidate_origin != expected_origin:
+            raise ValueError(f"{strategy_name} requires candidate_origin={expected_origin}")
+    root_mode = candidate_origin == "root"
     sources = []
     for raw in config.get("evidence_sources") or []:
         path = Path(raw["path"]).expanduser()
@@ -329,7 +359,11 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
             )
         )
     task_allowlist = config.get("estimator_task_allowlist")
-    if config.get("formal_protocol") and strategy_name == "adaptive":
+    estimator_strategies = {"adaptive", *contrastive_strategies}
+    requires_estimator = strategy_name in estimator_strategies and (
+        not root_mode or config.get("formal_protocol")
+    )
+    if config.get("formal_protocol") and requires_estimator:
         if not task_allowlist:
             raise ValueError("Formal Adaptive runs require estimator_task_allowlist")
         if not sources or any(source.sha256 is None for source in sources):
@@ -340,7 +374,7 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
             prior_strength=float(config.get("prior_strength", 2.0)),
             allowed_task_ids=set(task_allowlist) if task_allowlist is not None else None,
         )
-        if strategy_name == "adaptive"
+        if requires_estimator
         else None
     )
     total_budget = _budget(config["total_budget"])
@@ -379,14 +413,14 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
 
     candidates: dict[str, RuntimeCandidate] = {}
     raw_candidates = (
-        config.get("root_tasks") if strategy_name == "root" else config.get("candidates")
+        config.get("root_tasks") if root_mode else config.get("candidates")
     ) or []
     for raw in raw_candidates:
         task_id = str(raw["task_id"])
         candidate_id = str(raw["candidate_id"])
         if candidate_id in candidates:
             raise ValueError(f"Duplicate candidate_id: {candidate_id}")
-        if strategy_name == "root":
+        if root_mode:
             task_dir = swebench_root / "v2" / "tasks" / task_id
             if not task_dir.is_dir():
                 raise ValueError(f"Root task directory not found: {task_dir}")
@@ -397,7 +431,43 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                 original_path=None,
                 original_manifest=None,
                 original_fingerprint=_identity({"origin": "root", "task_id": task_id}),
+                root_success_probability=None,
             )
+            configured_probability = (
+                float(raw["success_probability"])
+                if raw.get("success_probability") is not None
+                else None
+            )
+            if (
+                config.get("formal_protocol")
+                and strategy_name in contrastive_strategies
+            ):
+                assert estimator is not None
+                probability = float(estimator.constant.probability)
+                if (
+                    configured_probability is not None
+                    and abs(configured_probability - probability) > 1e-12
+                ):
+                    raise ValueError(
+                        "Configured root probability differs from hash-pinned development evidence"
+                    )
+                candidates[candidate_id].root_probability_source = (
+                    "hash_pinned_development_evidence_global_constant"
+                )
+            else:
+                probability = configured_probability
+                candidates[candidate_id].root_probability_source = (
+                    "configured_root_predictor"
+                    if probability is not None
+                    else None
+                )
+            candidates[candidate_id].root_success_probability = probability
+            if strategy_name in contrastive_strategies and probability is None:
+                raise ValueError(
+                    "Contrastive root candidates require success_probability"
+                )
+            if probability is not None and not 0.0 <= probability <= 1.0:
+                raise ValueError("root success_probability must be in [0, 1]")
             continue
         path = Path(raw["checkpoint_path"]).expanduser()
         if not path.is_absolute():
@@ -414,7 +484,7 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
             raise ValueError("prefix_wall_seconds cannot be negative")
         if (
             config.get("formal_protocol")
-            and strategy_name != "root"
+            and not root_mode
             and prefix_wall_seconds is None
         ):
             raise ValueError("Formal checkpoint candidates require prefix_wall_seconds")
@@ -428,10 +498,30 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
             prefix_wall_seconds=(
                 float(prefix_wall_seconds) if prefix_wall_seconds is not None else None
             ),
+            factual_reward=(
+                float(raw["factual_reward"])
+                if raw.get("factual_reward") is not None
+                else None
+            ),
+            factual_reward_provenance=(
+                str(raw["factual_reward_provenance"])
+                if raw.get("factual_reward_provenance") is not None
+                else None
+            ),
         )
+        factual_reward = candidates[candidate_id].factual_reward
+        if factual_reward is not None:
+            if factual_reward not in (0.0, 1.0):
+                raise ValueError("factual_reward must be binary")
+            if not raw.get("factual_reward_provenance"):
+                raise ValueError("factual_reward requires factual_reward_provenance")
+            if config.get("formal_protocol"):
+                raise ValueError(
+                    "Formal evaluation candidates cannot inject factual_reward labels"
+                )
     if not candidates:
         raise ValueError("Controller requires at least one candidate")
-    if strategy_name == "root" and len({row.task_id for row in candidates.values()}) != len(
+    if root_mode and len({row.task_id for row in candidates.values()}) != len(
         candidates
     ):
         raise ValueError("Root candidates must use distinct task IDs")
@@ -439,6 +529,10 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
     strategy_config = dict(config.get("strategy_config") or {})
     if strategy_name == "adaptive":
         strategy = AdaptiveAllocationController(**strategy_config)
+    elif strategy_name == "trace_contrastive":
+        strategy = TraceContrastiveController(**strategy_config)
+    elif strategy_name == "cost_aware_contrastive":
+        strategy = CostAwareContrastiveController(**strategy_config)
     elif strategy_name == "fixed":
         fixed_plan = list(config.get("fixed_plan") or [])
         for item in fixed_plan:
@@ -447,7 +541,7 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
             if str(item.get("action", "branch")) not in {"branch", "continue"}:
                 raise ValueError(f"Unsupported fixed action: {item.get('action')}")
         strategy = FixedAllocationController(plan=fixed_plan)
-    else:
+    elif strategy_name == "root":
         root_plan = list(config.get("root_plan") or [])
         if not root_plan:
             root_plan = [
@@ -460,6 +554,8 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
             if str(item.get("action", "root")) != "root":
                 raise ValueError("Root plan actions must be 'root'")
         strategy = FixedAllocationController(plan=root_plan)
+    else:
+        raise AssertionError(f"Unhandled strategy: {strategy_name}")
 
     source_prefix_usage: dict[tuple[str, str], dict[str, Any]] = {}
     for candidate in candidates.values():
@@ -504,7 +600,7 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
         output_tokens=int(prefix_usage["output_tokens"]),
     )
     formal_prefix_budget = config.get("prefix_budget")
-    if config.get("formal_protocol") and strategy_name != "root":
+    if config.get("formal_protocol") and not root_mode:
         if formal_prefix_budget is None:
             raise ValueError("Formal checkpoint runs require prefix_budget")
         if not _budget_fits(prefix_budget, _budget(formal_prefix_budget)):
@@ -523,6 +619,27 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
     )
     observations: list[dict[str, Any]] = []
     decisions: list[dict[str, Any]] = []
+    tree_nodes: dict[str, dict[str, Any]] = {}
+    tree_edges: list[dict[str, Any]] = []
+    for candidate in candidates.values():
+        node_id = _tree_node_id(candidate.candidate_id, candidate.original_fingerprint)
+        candidate.latest_node_id = node_id
+        tree_nodes[node_id] = {
+            "node_id": node_id,
+            "candidate_id": candidate.candidate_id,
+            "task_id": candidate.task_id,
+            "kind": "root" if root_mode else "checkpoint",
+            "checkpoint_id": candidate.checkpoint_id,
+            "checkpoint_fingerprint": candidate.original_fingerprint,
+            "checkpoint_path": (
+                str(candidate.original_path) if candidate.original_path is not None else None
+            ),
+            "parent_node_id": None,
+            "created_by_decision_index": None,
+            "observed_endpoint_reward": candidate.factual_reward,
+            "terminal_reward": None,
+            "factual_reward_provenance": candidate.factual_reward_provenance,
+        }
     failure_dir = output_dir / "failures"
     infrastructure_failures = [
         json.loads(path.read_text(encoding="utf-8"))
@@ -600,6 +717,15 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
             experiment_identity=str(execution["experiment_identity"]),
             decision_path=decision_path,
             decision_record=record,
+            parent_node_id=str(
+                execution.get("parent_node_id")
+                or _tree_node_id(str(decision["candidate_id"]), str(execution["checkpoint_fingerprint"]))
+            ),
+            contrast_group_id=str(
+                execution.get("contrast_group_id")
+                or execution.get("parent_node_id")
+                or _tree_node_id(str(decision["candidate_id"]), str(execution["checkpoint_fingerprint"]))
+            ),
             attempts=int(record.get("attempt", 0)),
             retry_wall_seconds=float(record.get("retry_wall_seconds", 0.0)),
         )
@@ -635,6 +761,49 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
             candidate.continuation_count += 1
         next_path = observation.get("next_checkpoint_path")
         candidate.latest_path = Path(next_path) if next_path and Path(next_path).exists() else None
+        parent_node_id = str(
+            observation.get("parent_node_id")
+            or _tree_node_id(candidate.candidate_id, observation["origin_fingerprint"])
+        )
+        observation.setdefault("parent_node_id", parent_node_id)
+        observation.setdefault("contrast_group_id", parent_node_id)
+        observation.setdefault("task_id", candidate.task_id)
+        child_node_id = str(
+            observation.get("child_node_id")
+            or f"leaf-action-{int(observation['decision_index']):03d}"
+        )
+        candidate.latest_node_id = child_node_id
+        tree_nodes.setdefault(
+            child_node_id,
+            {
+                "node_id": child_node_id,
+                "candidate_id": candidate.candidate_id,
+                "task_id": candidate.task_id,
+                "kind": "checkpoint" if next_path else "terminal",
+                "checkpoint_id": None,
+                "checkpoint_fingerprint": observation.get("child_checkpoint_fingerprint"),
+                "checkpoint_path": next_path,
+                "parent_node_id": parent_node_id,
+                "created_by_decision_index": observation["decision_index"],
+                "observed_endpoint_reward": (
+                    observation["reward"] if next_path else None
+                ),
+                "terminal_reward": observation["reward"] if not next_path else None,
+                "factual_reward_provenance": "verified_endpoint_reward",
+            },
+        )
+        tree_edges.append(
+            {
+                "parent_node_id": parent_node_id,
+                "child_node_id": child_node_id,
+                "decision_index": observation["decision_index"],
+                "action": observation["action"],
+                "reward": observation["reward"],
+                "contrast_group_id": observation.get(
+                    "contrast_group_id", parent_node_id
+                ),
+            }
+        )
     if strategy_name in {"fixed", "root"}:
         strategy.position = sum(
             (record.get("decision") or {}).get("action") in {"branch", "continue", "root"}
@@ -643,11 +812,15 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
 
     def options() -> tuple[
         list[ControllerCandidate],
-        dict[tuple[str, str], tuple[Path | None, dict[str, Any] | None, str]],
+        dict[
+            tuple[str, str],
+            tuple[Path | None, dict[str, Any] | None, str, str, str],
+        ],
     ]:
         controller_candidates: list[ControllerCandidate] = []
         option_paths: dict[
-            tuple[str, str], tuple[Path | None, dict[str, Any] | None, str]
+            tuple[str, str],
+            tuple[Path | None, dict[str, Any] | None, str, str, str],
         ] = {}
         active_actions = list(active.values())
         for candidate in candidates.values():
@@ -660,13 +833,22 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                 row.candidate_id == candidate.candidate_id for row in active_actions
             )
             option_specs: list[
-                tuple[str, Path | None, dict[str, Any] | None, str]
+                tuple[str, Path | None, dict[str, Any] | None, str, str]
             ] = []
-            if strategy_name == "root":
+            original_node_id = _tree_node_id(
+                candidate.candidate_id, candidate.original_fingerprint
+            )
+            if root_mode:
                 max_roots = int(config.get("max_root_rollouts_per_task", max_actions))
                 if candidate.branch_count + active_branches < max_roots:
                     option_specs.append(
-                        ("root", None, None, candidate.original_fingerprint)
+                        (
+                            "root",
+                            None,
+                            None,
+                            candidate.original_fingerprint,
+                            original_node_id,
+                        )
                     )
             elif candidate.original_path is not None and candidate.original_manifest is not None:
                 if candidate.branch_count + active_branches < max_branches:
@@ -676,15 +858,20 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                             candidate.original_path,
                             candidate.original_manifest,
                             candidate.original_fingerprint,
+                            original_node_id,
                         )
                     )
             if (
-                strategy_name != "root"
+                not root_mode
                 and
                 not candidate_is_active
                 and candidate.latest_path is not None
                 and candidate.continuation_count < max_continuations
-                and (not candidate.rewards or candidate.rewards[-1] <= 0)
+                and (
+                    strategy_name in contrastive_strategies
+                    or not candidate.rewards
+                    or candidate.rewards[-1] <= 0
+                )
             ):
                 latest_manifest, _ = load_checkpoint(candidate.latest_path)
                 option_specs.append(
@@ -693,9 +880,25 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                         candidate.latest_path,
                         latest_manifest,
                         checkpoint_fingerprint(latest_manifest),
+                        candidate.latest_node_id
+                        or _tree_node_id(
+                            candidate.candidate_id,
+                            checkpoint_fingerprint(latest_manifest),
+                        ),
                     )
                 )
-            for action, path, manifest, fingerprint in option_specs:
+            for action, path, manifest, fingerprint, parent_node_id in option_specs:
+                contrast_group_id = parent_node_id
+                group_rewards = tuple(
+                    float(row["reward"])
+                    for row in observations
+                    if row.get("contrast_group_id") == contrast_group_id
+                )
+                parent_factual_reward = tree_nodes.get(parent_node_id, {}).get(
+                    "observed_endpoint_reward"
+                )
+                if parent_factual_reward is not None:
+                    group_rewards = (float(parent_factual_reward), *group_rewards)
                 budget_config = {
                     "remaining_api_calls": action_budget.model_calls,
                     "remaining_cost_usd": action_budget.cost_usd,
@@ -703,7 +906,22 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                 }
                 if action == "root":
                     features = {}
-                    estimate = None
+                    probability = candidate.root_success_probability
+                    estimate = (
+                        BudgetValueEstimate(
+                            success_probability=float(probability),
+                            sample_count=len(group_rewards),
+                            expected_incremental_cost_usd=action_budget.cost_usd,
+                            budget=action_budget,
+                            uncertainty_lower=0.0,
+                            uncertainty_upper=1.0,
+                            source=candidate.root_probability_source
+                            or "configured_root_predictor",
+                            successes=sum(group_rewards),
+                        )
+                        if probability is not None
+                        else None
+                    )
                 else:
                     assert path is not None
                     features = extract_prefix_features(
@@ -731,12 +949,100 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                         estimate=estimate,
                         branch_count=candidate.branch_count,
                         continuation_count=candidate.continuation_count,
-                        observed_rewards=tuple(candidate.rewards),
+                        observed_rewards=group_rewards,
                         action=action,  # type: ignore[arg-type]
                         shared_prefix_cost_usd=(
                             float(candidate.original_manifest["agent"]["cost_usd"])
                             if candidate.original_manifest is not None
                             else 0.0
+                        ),
+                        contrast_group_id=contrast_group_id,
+                        parent_node_id=parent_node_id,
+                        remaining_group_capacity=(
+                            max_roots - candidate.branch_count - active_branches
+                            if action == "root"
+                            else (
+                                max_branches
+                                - candidate.branch_count
+                                - active_branches
+                                if action == "branch"
+                                else max_continuations
+                                - candidate.continuation_count
+                            )
+                        ),
+                        contrast_reference_kind=(
+                            str(
+                                tree_nodes.get(parent_node_id, {}).get(
+                                    "factual_reward_provenance"
+                                )
+                            )
+                            if parent_factual_reward is not None
+                            else "unobserved_prefix_bootstrap"
+                        ),
+                        expected_action_cost=IncrementalActionCost(
+                            model_calls=action_budget.model_calls,
+                            model_cost_usd=(
+                                estimate.expected_incremental_cost_usd
+                                if estimate is not None
+                                else action_budget.cost_usd
+                            ),
+                            input_tokens=action_budget.input_tokens or 0,
+                            output_tokens=action_budget.output_tokens or 0,
+                            checkpoint_creation_seconds=(
+                                0.0
+                                if action == "root"
+                                else float(
+                                    (config.get("contrastive_cost_model") or {}).get(
+                                        "checkpoint_creation_seconds", 0.0
+                                    )
+                                )
+                            ),
+                            checkpoint_restore_seconds=(
+                                0.0
+                                if action == "root"
+                                else float(
+                                    (config.get("contrastive_cost_model") or {}).get(
+                                        "checkpoint_restore_seconds", 0.0
+                                    )
+                                )
+                            ),
+                            sandbox_seconds=float(
+                                (config.get("contrastive_cost_model") or {}).get(
+                                    "sandbox_seconds",
+                                    max(
+                                        0.0,
+                                        action_budget.wall_seconds
+                                        - post_rollout_wall_reserve
+                                        - float(
+                                            (
+                                                config.get("contrastive_cost_model")
+                                                or {}
+                                            ).get("checkpoint_creation_seconds", 0.0)
+                                        )
+                                        - float(
+                                            (
+                                                config.get("contrastive_cost_model")
+                                                or {}
+                                            ).get("checkpoint_restore_seconds", 0.0)
+                                        ),
+                                    ),
+                                )
+                            ),
+                            verifier_regrade_seconds=float(
+                                (config.get("contrastive_cost_model") or {}).get(
+                                    "verifier_regrade_seconds",
+                                    post_rollout_wall_reserve,
+                                )
+                            ),
+                            shared_prefix_cost_usd=(
+                                float(candidate.original_manifest["agent"]["cost_usd"])
+                                if candidate.original_manifest is not None
+                                else 0.0
+                            ),
+                        ),
+                        in_flight_group_actions=sum(
+                            row.contrast_group_id == contrast_group_id
+                            for row in active_actions
                         ),
                     )
                 )
@@ -744,6 +1050,8 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                     path,
                     manifest,
                     fingerprint,
+                    parent_node_id,
+                    contrast_group_id,
                 )
         return controller_candidates, option_paths
 
@@ -855,6 +1163,10 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                     completed_actions=len(observations),
                     in_flight_actions=len(active),
                     max_actions=max_actions,
+                    consumed_action_slots=sum(
+                        (record.get("decision") or {}).get("action") != "stop"
+                        for record in decisions
+                    ),
                     verified_rewards=tuple(
                         reward
                         for candidate in candidates.values()
@@ -892,9 +1204,19 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                     stop_decision_record = decision_record
                     break
                 assert decision.candidate_id is not None and decision.budget is not None
-                checkpoint_path, manifest, fingerprint = option_paths[
+                (
+                    checkpoint_path,
+                    manifest,
+                    fingerprint,
+                    parent_node_id,
+                    contrast_group_id,
+                ) = option_paths[
                     (decision.candidate_id, decision.action)
                 ]
+                if not _budget_fits(decision.budget, available):
+                    raise RuntimeError(
+                        "Controller selected an action budget that exceeds available budget"
+                    )
                 branch_id = f"action-{action_index:03d}"
                 job_name = (
                     f"{_safe(experiment_id)}-{_safe(decision.candidate_id)}-{action_index:03d}"
@@ -924,6 +1246,8 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                     ),
                     decision_path=decision_path,
                     decision_record=decision_record,
+                    parent_node_id=parent_node_id,
+                    contrast_group_id=contrast_group_id,
                 )
                 reservations[action_index] = decision.budget
                 decision_record["reserved_budget"] = asdict(decision.budget)
@@ -936,6 +1260,8 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                     "branch_id": branch_id,
                     "job_name": job_name,
                     "experiment_identity": row.experiment_identity,
+                    "parent_node_id": parent_node_id,
+                    "contrast_group_id": contrast_group_id,
                 }
                 submit(executor, row)
                 scheduled = True
@@ -954,6 +1280,10 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                         action_budget=action_budget,
                         completed_actions=len(observations),
                         max_actions=max_actions,
+                        consumed_action_slots=sum(
+                            (record.get("decision") or {}).get("action") != "stop"
+                            for record in decisions
+                        ),
                         verified_rewards=tuple(
                             reward
                             for candidate in candidates.values()
@@ -1137,9 +1467,60 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                         )
                     except RuntimeError:
                         candidate.latest_path = None
+                child_checkpoint_fingerprint = None
+                if candidate.latest_path is not None:
+                    child_manifest, _ = load_checkpoint(candidate.latest_path)
+                    child_checkpoint_fingerprint = checkpoint_fingerprint(child_manifest)
+                    child_node_id = _tree_node_id(
+                        candidate.candidate_id, child_checkpoint_fingerprint
+                    )
+                else:
+                    child_node_id = f"leaf-action-{row.action_index:03d}"
+                candidate.latest_node_id = child_node_id
+                tree_nodes[child_node_id] = {
+                    "node_id": child_node_id,
+                    "candidate_id": candidate.candidate_id,
+                    "task_id": candidate.task_id,
+                    "kind": (
+                        "checkpoint"
+                        if child_checkpoint_fingerprint is not None
+                        else "terminal"
+                    ),
+                    "checkpoint_id": (
+                        candidate.latest_path.name
+                        if candidate.latest_path is not None
+                        else None
+                    ),
+                    "checkpoint_fingerprint": child_checkpoint_fingerprint,
+                    "checkpoint_path": (
+                        str(candidate.latest_path)
+                        if candidate.latest_path is not None
+                        else None
+                    ),
+                    "parent_node_id": row.parent_node_id,
+                    "created_by_decision_index": row.action_index,
+                    "observed_endpoint_reward": (
+                        reward if child_checkpoint_fingerprint is not None else None
+                    ),
+                    "terminal_reward": (
+                        reward if child_checkpoint_fingerprint is None else None
+                    ),
+                    "factual_reward_provenance": "verified_endpoint_reward",
+                }
+                tree_edges.append(
+                    {
+                        "parent_node_id": row.parent_node_id,
+                        "child_node_id": child_node_id,
+                        "decision_index": row.action_index,
+                        "action": row.action,
+                        "reward": reward,
+                        "contrast_group_id": row.contrast_group_id,
+                    }
+                )
                 observation = {
                     "decision_index": row.action_index,
                     "candidate_id": candidate.candidate_id,
+                    "task_id": candidate.task_id,
                     "action": row.action,
                     "origin": "root" if row.action == "root" else "checkpoint",
                     "checkpoint_path": (
@@ -1151,6 +1532,10 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                         row.fingerprint if row.action != "root" else None
                     ),
                     "origin_fingerprint": row.fingerprint,
+                    "parent_node_id": row.parent_node_id,
+                    "child_node_id": child_node_id,
+                    "child_checkpoint_fingerprint": child_checkpoint_fingerprint,
+                    "contrast_group_id": row.contrast_group_id,
                     "budget": asdict(row.budget),
                     "reservation_overrun": _budget_overrun(
                         row.budget,
@@ -1166,6 +1551,7 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                     "termination_reason": summary["termination_reason"],
                     "patch_sha256": summary["patch_sha256"],
                     "first_effective_modification": summary["first_effective_modification"],
+                    "branch_record_path": summary["branch_record_path"],
                     "timing": summary["timing"],
                     "retry_wall_seconds": row.retry_wall_seconds,
                     "scheduled_at": row.decision_record["decided_at"],
@@ -1245,6 +1631,10 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
         ),
         "observations": observations,
         "decisions": decisions,
+        "trajectory_tree": {
+            "nodes": sorted(tree_nodes.values(), key=lambda row: row["node_id"]),
+            "edges": sorted(tree_edges, key=lambda row: row["decision_index"]),
+        },
         "infrastructure_failures": infrastructure_failures,
         "failed_attempt_wall_seconds": sum(
             float(row["partial"].get("regrade_wall_seconds", 0.0))
@@ -1292,6 +1682,34 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
         "template_build_cost": {"value": None, "status": "unavailable"},
         "other_cloud_cost": {"value": None, "status": "unavailable"},
     }
+    initial_group_rewards = {
+        node_id: [float(node["observed_endpoint_reward"])]
+        for node_id, node in tree_nodes.items()
+        if node.get("observed_endpoint_reward") is not None
+    }
+    initial_group_tasks = {
+        node_id: str(node["task_id"])
+        for node_id, node in tree_nodes.items()
+        if node.get("kind") in {"root", "checkpoint"}
+    }
+    declared_group_stages = {
+        node_id: ("root" if node.get("kind") == "root" else "prefix")
+        for node_id, node in tree_nodes.items()
+        if node.get("kind") in {"root", "checkpoint"}
+    }
+    result["rl_oriented_metrics"] = compute_rl_oriented_metrics(
+        observations,
+        task_ids={candidate.task_id for candidate in candidates.values()},
+        initial_group_rewards=initial_group_rewards,
+        initial_group_tasks=initial_group_tasks,
+        declared_group_stages=declared_group_stages,
+        incremental_model_cost_usd=float(result["incremental_model_cost_usd"]),
+        total_model_cost_usd=float(result["budget_matched_model_cost_usd"]),
+        rollout_wall_clock_seconds=float(result["wall_clock_seconds"]),
+        sandbox_estimated_cost_cny=float(
+            result["cost_accounting"]["sandbox_estimate"]["estimated_cost"]
+        ),
+    )
     _write_json(final_path, result)
     return final_path
 

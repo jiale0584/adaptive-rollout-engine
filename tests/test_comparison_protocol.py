@@ -68,6 +68,49 @@ class ComparisonProtocolTest(unittest.TestCase):
         )
         self.assertEqual(len(estimator.records), 12)
 
+    def test_trace_protocol_preserves_split_and_adds_five_matched_strategies(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        old = json.loads(
+            (root / "configs" / "algorithm-comparison-suite.json").read_text()
+        )
+        trace = json.loads(
+            (
+                root
+                / "configs"
+                / "algorithm-comparison-suite-trace-v0.4.json"
+            ).read_text()
+        )
+        self.assertEqual(trace["development_task_ids"], old["development_task_ids"])
+        self.assertEqual(trace["evaluation_task_ids"], old["evaluation_task_ids"])
+        self.assertEqual(len(trace["strategies"]), 5)
+        self.assertEqual(trace["formal_unit_count"], 15)
+        self.assertIn("trace_contrastive", trace["strategies"])
+        self.assertIn("cost_aware_contrastive", trace["strategies"])
+        shared = trace["shared"]
+        prefix = shared["prefix_budget"]
+        suffix = shared["checkpoint_action_budget"]
+        root_action = shared["root_action_budget"]
+        total = shared["total_budget"]
+        for dimension in (
+            "model_calls",
+            "cost_usd",
+            "wall_seconds",
+            "input_tokens",
+            "output_tokens",
+        ):
+            epsilon = 1e-12 if dimension == "cost_usd" else 0
+            self.assertGreaterEqual(
+                total[dimension] + epsilon,
+                prefix[dimension] + 18 * suffix[dimension],
+            )
+            self.assertGreaterEqual(
+                total[dimension] + epsilon, 18 * root_action[dimension]
+            )
+        self.assertIn(
+            "no guaranteed deterministic sampling seed",
+            trace["leakage_and_randomness"]["api_randomness_limit"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

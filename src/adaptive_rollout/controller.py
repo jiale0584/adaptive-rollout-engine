@@ -4,6 +4,14 @@ import math
 from dataclasses import asdict, dataclass
 from typing import Any, Literal, Protocol
 
+from adaptive_rollout.contrastive import (
+    AllocationBudget,
+    ContrastiveGroup,
+    IncrementalActionCost,
+    allocate_contrastive_budget,
+    posterior_probability,
+)
+
 
 ControllerAction = Literal["continue", "branch", "root", "stop"]
 
@@ -44,6 +52,12 @@ class ControllerCandidate:
     observed_rewards: tuple[float, ...]
     action: Literal["continue", "branch", "root"]
     shared_prefix_cost_usd: float
+    contrast_group_id: str = ""
+    parent_node_id: str | None = None
+    expected_action_cost: IncrementalActionCost | None = None
+    in_flight_group_actions: int = 0
+    remaining_group_capacity: int | None = None
+    contrast_reference_kind: str = "terminal_factual_reward"
 
 
 @dataclass(frozen=True)
@@ -61,10 +75,16 @@ class ControllerContext:
         "stop",
     )
     verified_rewards: tuple[float, ...] = ()
+    consumed_action_slots: int | None = None
 
 
 def _budget_stop_reason(context: ControllerContext) -> str | None:
-    if context.completed_actions + context.in_flight_actions >= context.max_actions:
+    used_slots = (
+        context.consumed_action_slots
+        if context.consumed_action_slots is not None
+        else context.completed_actions + context.in_flight_actions
+    )
+    if used_slots >= context.max_actions:
         return "maximum action count reached"
     if (
         context.action_budget.model_calls > context.remaining_budget.model_calls
@@ -262,3 +282,186 @@ class AdaptiveAllocationController:
             estimate=candidate.estimate,
             inputs=inputs,
         )
+
+
+@dataclass
+class TraceContrastiveController:
+    online_prior_strength: float = 2.0
+    update_probability_from_observations: bool = True
+    allow_continue: bool = True
+    exact_enumeration_limit: int = 250_000
+    cost_aware: bool = False
+    bootstrap_unobserved_prefix: bool = True
+
+    def _allocation_budget(self, context: ControllerContext) -> AllocationBudget:
+        used_slots = (
+            context.consumed_action_slots
+            if context.consumed_action_slots is not None
+            else context.completed_actions + context.in_flight_actions
+        )
+        remaining_actions = max(0, context.max_actions - used_slots)
+        if not self.cost_aware:
+            return AllocationBudget(actions=remaining_actions)
+        return AllocationBudget(
+            actions=remaining_actions,
+            model_calls=context.remaining_budget.model_calls,
+            model_cost_usd=context.remaining_budget.cost_usd,
+            input_tokens=context.remaining_budget.input_tokens,
+            output_tokens=context.remaining_budget.output_tokens,
+            wall_seconds=context.remaining_budget.wall_seconds,
+        )
+
+    def decide(self, context: ControllerContext) -> ControllerDecision:
+        budget_reason = _budget_stop_reason(context)
+        if budget_reason is not None:
+            return _stop(budget_reason, context)
+
+        options: dict[str, ControllerCandidate] = {}
+        groups = []
+        for candidate in context.candidates:
+            if candidate.action not in context.allowed_actions:
+                continue
+            if candidate.action == "continue" and not self.allow_continue:
+                continue
+            if candidate.estimate is None:
+                continue
+            group_id = candidate.contrast_group_id or candidate.checkpoint_fingerprint
+            if group_id in options:
+                # One executable option per conditional anchor. Prefer branching from
+                # that anchor over a deeper continuation when both are projected.
+                if options[group_id].action == "branch":
+                    continue
+            probability = candidate.estimate.success_probability
+            if self.update_probability_from_observations:
+                probability = posterior_probability(
+                    probability,
+                    candidate.observed_rewards,
+                    prior_strength=self.online_prior_strength,
+                )
+            action_cost = candidate.expected_action_cost or IncrementalActionCost(
+                model_calls=context.action_budget.model_calls,
+                model_cost_usd=candidate.estimate.expected_incremental_cost_usd,
+                input_tokens=context.action_budget.input_tokens or 0,
+                output_tokens=context.action_budget.output_tokens or 0,
+                sandbox_seconds=context.action_budget.wall_seconds,
+                shared_prefix_cost_usd=candidate.shared_prefix_cost_usd,
+            )
+            options[group_id] = candidate
+            groups.append(
+                ContrastiveGroup(
+                    group_id=group_id,
+                    stage="root" if candidate.action == "root" else "prefix",
+                    success_probability=probability,
+                    observed_rewards=candidate.observed_rewards,
+                    action_cost=action_cost,
+                    pending_rollouts=candidate.in_flight_group_actions,
+                    max_additional_rollouts=(
+                        min(1, candidate.remaining_group_capacity)
+                        if candidate.action == "continue"
+                        and candidate.remaining_group_capacity is not None
+                        else (
+                            1
+                            if candidate.action == "continue"
+                            else candidate.remaining_group_capacity
+                        )
+                    ),
+                )
+            )
+        if not groups:
+            return _stop("no contrastive root or prefix action remains", context)
+
+        allocation = allocate_contrastive_budget(
+            tuple(groups),
+            self._allocation_budget(context),
+            cost_aware=self.cost_aware,
+            exact_enumeration_limit=self.exact_enumeration_limit,
+        )
+        allocated = [
+            (count, group_id, options[group_id])
+            for group_id, count in allocation.counts.items()
+            if count > 0
+        ]
+        if not allocated:
+            bootstrap = [
+                (group, options[group.group_id])
+                for group in groups
+                if group.stage == "prefix"
+                and not group.observed_rewards
+                and group.pending_rollouts == 0
+            ]
+            if self.bootstrap_unobserved_prefix and bootstrap:
+                group, candidate = min(bootstrap, key=lambda item: item[0].group_id)
+                if group.action_cost.model_calls <= context.remaining_budget.model_calls:
+                    return ControllerDecision(
+                        action=candidate.action,
+                        candidate_id=candidate.candidate_id,
+                        budget=context.action_budget,
+                        score=0.0,
+                        reason="bootstrapped one real factual outcome for an unobserved prefix",
+                        estimate=candidate.estimate,
+                        inputs={
+                            "objective": "prefix_factual_bootstrap",
+                            "contrast_group_id": group.group_id,
+                            "parent_node_id": candidate.parent_node_id,
+                            "observed_rewards": [],
+                            "selected_incremental_action_cost": group.action_cost.to_dict(),
+                            "shared_prefix_cost_treatment": "sunk_not_recounted",
+                        },
+                    )
+            return _stop(
+                "remaining budget cannot fund positive contrastive utility; all feasible groups have zero marginal utility",
+                context,
+            )
+        if allocation.expected_utility <= 0:
+            return _stop("all contrastive groups have zero marginal utility", context)
+        count, group_id, candidate = max(
+            allocated,
+            key=lambda item: (
+                item[0],
+                item[2].action == "continue",
+                item[1],
+            ),
+        )
+        group = next(row for row in groups if row.group_id == group_id)
+        current_utility = group.activation_utility(0)
+        selected_utility = group.activation_utility(count)
+        return ControllerDecision(
+            action=candidate.action,
+            candidate_id=candidate.candidate_id,
+            budget=context.action_budget,
+            score=selected_utility - current_utility,
+            reason=(
+                f"selected {candidate.action} for {candidate.candidate_id} to maximize "
+                + ("cost-feasible " if self.cost_aware else "")
+                + "expected reward contrast"
+            ),
+            estimate=candidate.estimate,
+            inputs={
+                "objective": (
+                    "trace_outcome_contrast_with_incremental_cost"
+                    if self.cost_aware
+                    else "trace_outcome_contrast"
+                ),
+                "contrast_group_id": group_id,
+                "parent_node_id": candidate.parent_node_id,
+                "observed_rewards": list(candidate.observed_rewards),
+                "contrast_reference_kind": candidate.contrast_reference_kind,
+                "in_flight_group_actions": candidate.in_flight_group_actions,
+                "prior_success_probability": candidate.estimate.success_probability,
+                "allocation_success_probability": group.success_probability,
+                "allocated_future_actions": count,
+                "current_activation_utility": current_utility,
+                "allocated_activation_utility": selected_utility,
+                "allocation": allocation.counts,
+                "allocation_expected_utility": allocation.expected_utility,
+                "allocation_expected_incremental_cost": allocation.expected_incremental_cost,
+                "solver": allocation.solver,
+                "selected_incremental_action_cost": group.action_cost.to_dict(),
+                "shared_prefix_cost_treatment": "sunk_not_recounted",
+            },
+        )
+
+
+@dataclass
+class CostAwareContrastiveController(TraceContrastiveController):
+    cost_aware: bool = True

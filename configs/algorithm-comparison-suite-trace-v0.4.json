@@ -1,0 +1,197 @@
+{
+  "schema_version": "are-algorithm-comparison-suite-v0.4",
+  "status": "protocol_frozen_evaluation_checkpoint_preparation_pending",
+  "protocol_frozen_at": "2026-10-09",
+  "supersedes": null,
+  "preserves_independent_protocol": "algorithm-comparison-suite.json",
+  "paper_basis": {
+    "trace": "arXiv:2606.11119v2 sections 3-4, Algorithm 1, appendices E.5-E.6",
+    "tree_grpo": "arXiv:2509.21240v3 agent-step tree structure only"
+  },
+  "development_task_ids": [
+    "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+    "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+    "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+    "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59"
+  ],
+  "evaluation_task_ids": [
+    "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+    "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24",
+    "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+  ],
+  "replicate_seeds": [20261009, 20261010, 20261011],
+  "experimental_unit": "strategy-seed run containing all three evaluation tasks",
+  "formal_unit_count": 15,
+  "shared": {
+    "model": "deepseek/deepseek-flash",
+    "sampling": {"temperature": 0.7, "max_tokens": 8192},
+    "sandbox_provider": "alibaba-e2b",
+    "result_schema": "are-controller-run-v0.3",
+    "checkpoint_steps": [3, 7, 12],
+    "max_actions": 18,
+    "max_concurrent_rollouts": 2,
+    "max_action_retries": 1,
+    "total_budget": {
+      "model_calls": 216,
+      "cost_usd": 0.54,
+      "wall_seconds": 32400,
+      "input_tokens": 21000000,
+      "output_tokens": 2100000,
+      "max_output_tokens_per_call": 8192
+    },
+    "prefix_budget": {
+      "model_calls": 36,
+      "cost_usd": 0.09,
+      "wall_seconds": 5400,
+      "input_tokens": 3000000,
+      "output_tokens": 294912,
+      "max_output_tokens_per_call": 8192
+    },
+    "checkpoint_action_budget": {
+      "model_calls": 10,
+      "cost_usd": 0.025,
+      "wall_seconds": 1500,
+      "input_tokens": 1000000,
+      "output_tokens": 81920,
+      "max_output_tokens_per_call": 8192
+    },
+    "root_action_budget": {
+      "model_calls": 12,
+      "cost_usd": 0.03,
+      "wall_seconds": 1800,
+      "input_tokens": 1000000,
+      "output_tokens": 98304,
+      "max_output_tokens_per_call": 8192
+    },
+    "post_rollout_wall_reserve_seconds": 300,
+    "max_action_cost_usd": 0.04
+  },
+  "adaptive_estimator": {
+    "type": "smoothed_empirical_budget",
+    "prior_strength": 2.0,
+    "online_tree_update_prior_strength": 2.0,
+    "estimator_task_allowlist_field": "development_task_ids",
+    "root_cold_start_probability": 0.4166666666666667,
+    "root_cold_start_source": "5 successes in 12 frozen development continuation outcomes; no evaluation rewards",
+    "formal_root_probability_rule": "runtime derives the global constant directly from the same hash-pinned, development-task-allowlisted evidence; a configured value may only assert an exact match",
+    "evidence_sources": [
+      {
+        "path": "../evidence/prefix-values-sampling-004-budget-20",
+        "role": "formal_continuation",
+        "continuations_sha256": "5431414c95acae1ffb7d977f7de60fc0ee96680b92a27dc8cf3a51f36866bd28"
+      },
+      {
+        "path": "../evidence/multitask-prefix-values-002",
+        "role": "formal_continuation",
+        "continuations_sha256": "900f51e9ff98bd63cff4b4a0bd78b3a0e64db4d9b3b5ec23e0720ed7e45d1374"
+      }
+    ]
+  },
+  "strategies": {
+    "root_uniform": {
+      "runtime_strategy": "root",
+      "candidate_origin": "root",
+      "action_budget": "shared.root_action_budget",
+      "plan": "six root actions per task, interleaved by task"
+    },
+    "fixed_branching": {
+      "runtime_strategy": "fixed",
+      "candidate_origin": "checkpoint",
+      "action_budget": "shared.checkpoint_action_budget",
+      "plan": "two branches per Step 3/7/12 checkpoint per task"
+    },
+    "success_oriented_adaptive": {
+      "runtime_strategy": "adaptive",
+      "candidate_origin": "checkpoint",
+      "action_budget": "shared.checkpoint_action_budget",
+      "strategy_config": {
+        "exploration_weight": 0.25,
+        "cold_start_bonus": 0.15,
+        "continue_bonus": 0.05,
+        "feature_weight": 0.05,
+        "cost_weight": 0.1,
+        "minimum_score": 0.0,
+        "stop_on_success": false
+      }
+    },
+    "trace_contrastive": {
+      "runtime_strategy": "trace_contrastive",
+      "candidate_origin": "checkpoint",
+      "action_budget": "shared.checkpoint_action_budget",
+      "strategy_config": {
+        "online_prior_strength": 2.0,
+        "update_probability_from_observations": true,
+        "allow_continue": true,
+        "exact_enumeration_limit": 250000
+      },
+      "reference_planner": "allocate_trace_two_stage implements Algorithm 1 root then prompt-local prefix allocation",
+      "online_execution_scope": "checkpoint allocation over frozen prepared trajectories; not an automatic root-to-prefix handoff"
+    },
+    "cost_aware_contrastive": {
+      "runtime_strategy": "cost_aware_contrastive",
+      "candidate_origin": "checkpoint",
+      "action_budget": "shared.checkpoint_action_budget",
+      "strategy_config": {
+        "online_prior_strength": 2.0,
+        "update_probability_from_observations": true,
+        "allow_continue": true,
+        "exact_enumeration_limit": 250000
+      },
+      "cost_model": {
+        "model_calls": "estimator/action reservation",
+        "tokens": "action reservation",
+        "model_cost_usd": "budget-conditioned estimator",
+        "checkpoint_creation_seconds": "measured/configured component",
+        "checkpoint_restore_seconds": "measured/configured component",
+        "sandbox_seconds": "configured expected action component",
+        "verifier_regrade_seconds": "post-rollout reserve",
+        "shared_prefix": "sunk, charged once to complete experiment, excluded from marginal action cost"
+      },
+      "large_space_solver": "auditable marginal utility per model dollar with multidimensional feasibility; solver recorded per decision"
+    }
+  },
+  "development_only_ablations": {
+    "contrast_objective": "Fixed Branching versus TRACE-style Contrastive",
+    "prefix_branching": "root-only contrastive versus root plus prefix contrastive",
+    "value_estimation": "frozen estimator versus constant p=0.5",
+    "cost_awareness": "TRACE-style versus Cost-aware Contrastive",
+    "tree_frontier": "allow_continue false versus true",
+    "online_update": "tree-backed observed-reward posterior update false versus true"
+  },
+  "metrics": {
+    "primary_rl_proxy": "success_failure_pair_count",
+    "other_rl_proxies": [
+      "mixed_reward_group_rate",
+      "informative_root_groups",
+      "informative_prefix_groups",
+      "trace_effective_descendant_ratio",
+      "trace_effective_root_group_ratio",
+      "pairs_per_incremental_model_usd",
+      "pairs_per_total_model_usd",
+      "pairs_per_sandbox_cny"
+    ],
+    "retained_outcome_metrics": [
+      "task_success_rate",
+      "model and sandbox cost",
+      "rollout_wall_clock_seconds",
+      "budget utilization"
+    ],
+    "interpretation": "reward-contrast metrics are training-signal proxies, not measured policy improvement"
+  },
+  "leakage_and_randomness": {
+    "evaluation_rewards": "sealed until all code, configs, evidence hashes, and seeds are frozen",
+    "online_visibility": "only completed actions in the same run",
+    "forbidden": [
+      "future or in-flight rewards",
+      "cross-checkpoint local reward pairing",
+      "evaluation reward estimator fitting",
+      "post-hoc strategy tuning"
+    ],
+    "api_randomness_limit": "requested temperature and replicate seed are recorded, but the provider API exposes no guaranteed deterministic sampling seed"
+  },
+  "statistics": {
+    "paired_factors": ["evaluation_task_id", "replicate_seed"],
+    "reporting": "report every strategy-seed run and task-level paired deltas",
+    "intervals": "task-clustered bootstrap 95% intervals; label all three-task results exploratory"
+  }
+}

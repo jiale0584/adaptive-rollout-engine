@@ -61,6 +61,205 @@ def write_checkpoint(path: Path) -> dict:
 
 
 class ControllerRuntimeTest(unittest.TestCase):
+    def test_trace_contrastive_dispatches_through_harbor_runner(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            checkpoint = root / "checkpoint"
+            write_checkpoint(checkpoint)
+            branch_record = root / "branch.json"
+            branch_record.write_text(
+                json.dumps(
+                    {
+                        "steps": [
+                            {"source": "agent", "usage": {}},
+                            {
+                                "source": "agent",
+                                "usage": {"input_tokens": 10, "output_tokens": 2},
+                            },
+                        ]
+                    }
+                )
+            )
+            summary = {
+                "branch_record_path": str(branch_record),
+                "incremental_calls": 1,
+                "incremental_cost": 0.005,
+                "regrade_reward": 1.0,
+                "final_api_calls": 2,
+                "termination_reason": "LimitsExceeded",
+                "patch_sha256": "patch",
+                "first_effective_modification": {"step": 2},
+                "timing": {"rollout_wall_seconds": 4, "regrade_wall_seconds": 2},
+            }
+            estimate = BudgetValueEstimate(
+                success_probability=0.5,
+                sample_count=0,
+                expected_incremental_cost_usd=0.005,
+                budget=RemainingBudget(1, 0.01, 20),
+                uncertainty_lower=0.0,
+                uncertainty_upper=1.0,
+                source="fixture",
+            )
+            estimator = unittest.mock.Mock()
+            estimator.estimate.return_value = estimate
+            estimator.to_dict.return_value = {"type": "fixture"}
+            config = {
+                "experiment_id": "trace-runtime-test",
+                "output_dir": str(root / "output"),
+                "swebench_root": str(root),
+                "model": "model",
+                "strategy": "trace_contrastive",
+                "total_budget": {"model_calls": 2, "cost_usd": 0.011, "wall_seconds": 30},
+                "action_budget": {"model_calls": 1, "cost_usd": 0.01, "wall_seconds": 20},
+                "post_rollout_wall_reserve_seconds": 5,
+                "max_actions": 1,
+                "evidence_sources": [{"path": str(root), "role": "formal_continuation"}],
+                "candidates": [
+                    {
+                        "candidate_id": "candidate",
+                        "task_id": "task",
+                        "checkpoint_path": str(checkpoint),
+                    }
+                ],
+            }
+            with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test"}), patch(
+                "adaptive_rollout.controller_runtime.validate_sandbox_provider"
+            ), patch(
+                "adaptive_rollout.controller_runtime.SmoothedEmpiricalBudgetEstimator.from_sources",
+                return_value=estimator,
+            ), patch(
+                "adaptive_rollout.controller_runtime.run_checkpoint_continuation",
+                return_value=(summary, root / "rollout", root / "regrade"),
+            ) as run, patch(
+                "adaptive_rollout.controller_runtime._find_checkpoint",
+                side_effect=RuntimeError("no final checkpoint fixture"),
+            ):
+                output = run_controller(config, config_base=root)
+            result = json.loads(output.read_text())
+            run.assert_called_once()
+            self.assertEqual(result["strategy"], "trace_contrastive")
+            self.assertEqual(len(result["trajectory_tree"]["edges"]), 1)
+            self.assertEqual(
+                result["decisions"][0]["decision"]["inputs"]["objective"],
+                "prefix_factual_bootstrap",
+            )
+
+    def test_trace_continue_uses_generated_checkpoint_reward_as_factual(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            checkpoint = root / "checkpoint"
+            child = root / "child"
+            write_checkpoint(checkpoint)
+            write_checkpoint(child)
+            child_manifest = json.loads((child / "manifest.json").read_text())
+            child_manifest["step"] = 2
+            child_manifest["run_id"] = "child-prefix"
+            (child / "manifest.json").write_text(json.dumps(child_manifest))
+            branch_record = root / "branch.json"
+            branch_record.write_text(
+                json.dumps(
+                    {
+                        "steps": [
+                            {"source": "agent", "usage": {}},
+                            {"source": "agent", "usage": {}},
+                        ]
+                    }
+                )
+            )
+
+            def summary(reward: float, final_calls: int) -> dict:
+                return {
+                    "branch_record_path": str(branch_record),
+                    "incremental_calls": 1,
+                    "incremental_cost": 0.005,
+                    "regrade_reward": reward,
+                    "final_api_calls": final_calls,
+                    "termination_reason": "LimitsExceeded",
+                    "patch_sha256": f"patch-{final_calls}",
+                    "first_effective_modification": None,
+                    "timing": {
+                        "rollout_wall_seconds": 4,
+                        "regrade_wall_seconds": 2,
+                    },
+                }
+
+            estimate = BudgetValueEstimate(
+                success_probability=0.5,
+                sample_count=0,
+                expected_incremental_cost_usd=0.005,
+                budget=RemainingBudget(1, 0.01, 20),
+                uncertainty_lower=0.0,
+                uncertainty_upper=1.0,
+                source="fixture",
+            )
+            estimator = unittest.mock.Mock()
+            estimator.estimate.return_value = estimate
+            estimator.to_dict.return_value = {"type": "fixture"}
+            config = {
+                "experiment_id": "trace-continue-test",
+                "output_dir": str(root / "output"),
+                "swebench_root": str(root),
+                "model": "model",
+                "strategy": "trace_contrastive",
+                "total_budget": {
+                    "model_calls": 3,
+                    "cost_usd": 0.021,
+                    "wall_seconds": 50,
+                },
+                "action_budget": {
+                    "model_calls": 1,
+                    "cost_usd": 0.01,
+                    "wall_seconds": 20,
+                },
+                "post_rollout_wall_reserve_seconds": 5,
+                "max_actions": 2,
+                "max_concurrent_rollouts": 1,
+                "max_branches_per_candidate": 1,
+                "evidence_sources": [
+                    {"path": str(root), "role": "formal_continuation"}
+                ],
+                "candidates": [
+                    {
+                        "candidate_id": "candidate",
+                        "task_id": "task",
+                        "checkpoint_path": str(checkpoint),
+                    }
+                ],
+            }
+            with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test"}), patch(
+                "adaptive_rollout.controller_runtime.validate_sandbox_provider"
+            ), patch(
+                "adaptive_rollout.controller_runtime.SmoothedEmpiricalBudgetEstimator.from_sources",
+                return_value=estimator,
+            ), patch(
+                "adaptive_rollout.controller_runtime.run_checkpoint_continuation",
+                side_effect=[
+                    (summary(1.0, 2), root / "rollout-1", root / "regrade-1"),
+                    (summary(0.0, 3), root / "rollout-2", root / "regrade-2"),
+                ],
+            ), patch(
+                "adaptive_rollout.controller_runtime._find_checkpoint",
+                side_effect=[child, RuntimeError("no next checkpoint")],
+            ):
+                output = run_controller(config, config_base=root)
+            result = json.loads(output.read_text())
+            self.assertEqual(
+                [row["action"] for row in result["observations"]],
+                ["branch", "continue"],
+            )
+            second = result["decisions"][1]["decision"]
+            self.assertEqual(second["inputs"]["observed_rewards"], [1.0])
+            self.assertNotEqual(
+                result["observations"][0]["contrast_group_id"],
+                result["observations"][1]["contrast_group_id"],
+            )
+            self.assertEqual(
+                result["rl_oriented_metrics"]["informative_prefix_groups"], 1
+            )
+            self.assertEqual(
+                result["rl_oriented_metrics"]["success_failure_pair_count"], 1
+            )
+
     def test_executes_selected_branch_and_updates_budget(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -567,7 +766,7 @@ class ControllerRuntimeTest(unittest.TestCase):
             result = json.loads(output.read_text())
             first, second = intervals.values()
             self.assertLess(max(first[0], second[0]), min(first[1], second[1]))
-            self.assertEqual(result["schema_version"], "are-controller-run-v0.2")
+            self.assertEqual(result["schema_version"], "are-controller-run-v0.3")
             self.assertEqual(result["shared_prefix_cost_usd"], 0.0)
             self.assertEqual(result["incremental_model_cost_usd"], 0.006)
             self.assertEqual(result["budget_matched_model_cost_usd"], 0.006)
