@@ -140,8 +140,9 @@ class CheckpointHarborAgent(LockedMiniSwe):
                 }
             )
         elif self._phase == "root":
-            # Root is an ordinary pristine rollout, not checkpoint preparation.
-            env["ARE_CHECKPOINT_EVERY"] = "0"
+            # Ordinary roots keep checkpointing disabled. TRACE two-stage runs
+            # explicitly opt in so every exported state is an agent-step boundary.
+            env["ARE_CHECKPOINT_EVERY"] = str(self._checkpoint_every or 0)
 
         python = "$HOME/.local/share/uv/tools/mini-swe-agent/bin/python"
         command = (

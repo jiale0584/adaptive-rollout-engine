@@ -61,6 +61,188 @@ def write_checkpoint(path: Path) -> dict:
 
 
 class ControllerRuntimeTest(unittest.TestCase):
+    def test_trace_two_stage_executes_same_root_fallback_without_prefixes(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "v2" / "tasks" / "task").mkdir(parents=True)
+            calls = []
+
+            def root_rollout(**kwargs):
+                index = len(calls)
+                calls.append(kwargs)
+                job = root / f"root-job-{index}"
+                (job / "trial" / "agent").mkdir(parents=True)
+                record = root / f"root-{index}.json"
+                record.write_text(
+                    json.dumps(
+                        {
+                            "steps": [
+                                {"source": "agent", "usage": {}},
+                                {"source": "agent", "usage": {}},
+                            ]
+                        }
+                    )
+                )
+                return (
+                    {
+                        "branch_record_path": str(record),
+                        "incremental_calls": 2,
+                        "incremental_cost": 0.004,
+                        "regrade_reward": 0.0,
+                        "final_api_calls": 2,
+                        "termination_reason": "LimitsExceeded",
+                        "patch_sha256": f"root-{index}",
+                        "first_effective_modification": None,
+                        "timing": {"rollout_wall_seconds": 2, "regrade_wall_seconds": 1},
+                    },
+                    job,
+                    root / f"regrade-{index}",
+                )
+
+            config = {
+                "experiment_id": "trace-fallback-test",
+                "output_dir": str(root / "output"),
+                "swebench_root": str(root),
+                "model": "model",
+                "strategy": "trace_contrastive",
+                "trace_two_stage": {
+                    "root_budget": 2,
+                    "expansion_factor": 1,
+                    "prefix_success_probability": 0.5,
+                },
+                "root_tasks": [
+                    {"candidate_id": "root-task", "task_id": "task", "success_probability": 0.5}
+                ],
+                "action_budget": {"model_calls": 2, "cost_usd": 0.01, "wall_seconds": 10},
+                "total_budget": {"model_calls": 8, "cost_usd": 0.04, "wall_seconds": 40},
+                "max_actions": 4,
+                "post_rollout_wall_reserve_seconds": 2,
+                "max_concurrent_rollouts": 2,
+            }
+            with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test"}), patch(
+                "adaptive_rollout.controller_runtime.validate_sandbox_provider"
+            ), patch(
+                "adaptive_rollout.controller_runtime.run_root_rollout", side_effect=root_rollout
+            ), patch(
+                "adaptive_rollout.controller_runtime.run_checkpoint_continuation"
+            ) as continuation:
+                output = run_controller(config, config_base=root)
+
+            result = json.loads(output.read_text())
+            self.assertEqual(len(calls), 4)
+            continuation.assert_not_called()
+            self.assertEqual(
+                [row["trace_stage"] for row in result["observations"]],
+                ["root", "root", "fallback_root", "fallback_root"],
+            )
+            self.assertEqual(result["trace_two_stage"]["fallback_root_rollouts"], {"root-task": 2})
+
+    def test_trace_two_stage_hands_root_prefixes_to_local_branches(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "v2" / "tasks" / "task").mkdir(parents=True)
+            root_calls = []
+            branch_calls = []
+
+            def root_rollout(**kwargs):
+                index = len(root_calls)
+                root_calls.append(kwargs)
+                job = root / f"root-job-{index}"
+                checkpoint = job / "trial" / "agent" / "checkpoints" / "step-0001"
+                checkpoint.parent.mkdir(parents=True)
+                manifest = write_checkpoint(checkpoint)
+                manifest.update({"task_id": "task", "run_id": f"root-{index}", "step": 1})
+                manifest["agent"]["api_calls"] = 1
+                (checkpoint / "manifest.json").write_text(json.dumps(manifest))
+                record = root / f"root-{index}.json"
+                record.write_text(json.dumps({"steps": [{"source": "agent", "usage": {}}, {"source": "agent", "usage": {}}]}))
+                return (
+                    {
+                        "branch_record_path": str(record),
+                        "incremental_calls": 2,
+                        "incremental_cost": 0.004,
+                        "regrade_reward": float(index),
+                        "final_api_calls": 2,
+                        "termination_reason": "LimitsExceeded",
+                        "patch_sha256": f"root-{index}",
+                        "first_effective_modification": None,
+                        "timing": {"rollout_wall_seconds": 2, "regrade_wall_seconds": 1},
+                    },
+                    job,
+                    root / f"root-regrade-{index}",
+                )
+
+            def continuation(**kwargs):
+                index = len(branch_calls)
+                branch_calls.append(kwargs)
+                record = root / f"branch-{index}.json"
+                record.write_text(json.dumps({"steps": [{"source": "agent", "usage": {}}, {"source": "agent", "usage": {}}]}))
+                return (
+                    {
+                        "branch_record_path": str(record),
+                        "incremental_calls": 1,
+                        "incremental_cost": 0.002,
+                        "regrade_reward": float(index % 2),
+                        "final_api_calls": 2,
+                        "termination_reason": "LimitsExceeded",
+                        "patch_sha256": f"branch-{index}",
+                        "first_effective_modification": None,
+                        "timing": {"rollout_wall_seconds": 2, "regrade_wall_seconds": 1},
+                    },
+                    root / f"branch-job-{index}",
+                    root / f"branch-regrade-{index}",
+                )
+
+            config = {
+                "experiment_id": "trace-two-stage-test",
+                "output_dir": str(root / "output"),
+                "swebench_root": str(root),
+                "model": "model",
+                "strategy": "trace_contrastive",
+                "trace_two_stage": {
+                    "root_budget": 2,
+                    "expansion_factor": 1,
+                    "prefix_success_probability": 0.5,
+                },
+                "root_tasks": [
+                    {"candidate_id": "root-task", "task_id": "task", "success_probability": 0.5}
+                ],
+                "action_budget": {"model_calls": 1, "cost_usd": 0.01, "wall_seconds": 10},
+                "root_action_budget": {"model_calls": 2, "cost_usd": 0.01, "wall_seconds": 10},
+                "prefix_action_budget": {"model_calls": 1, "cost_usd": 0.01, "wall_seconds": 10},
+                "total_budget": {"model_calls": 8, "cost_usd": 0.04, "wall_seconds": 40},
+                "max_actions": 4,
+                "post_rollout_wall_reserve_seconds": 2,
+                "max_concurrent_rollouts": 2,
+            }
+            with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test"}), patch(
+                "adaptive_rollout.controller_runtime.validate_sandbox_provider"
+            ), patch(
+                "adaptive_rollout.controller_runtime.run_root_rollout", side_effect=root_rollout
+            ), patch(
+                "adaptive_rollout.controller_runtime.run_checkpoint_continuation", side_effect=continuation
+            ), patch(
+                "adaptive_rollout.controller_runtime._find_checkpoint", side_effect=RuntimeError("terminal")
+            ):
+                output = run_controller(config, config_base=root)
+
+            result = json.loads(output.read_text())
+            self.assertEqual(len(root_calls), 2)
+            self.assertEqual(len(branch_calls), 2)
+            self.assertTrue(all(call["checkpoint_every"] == 1 for call in root_calls))
+            self.assertEqual(
+                [row["trace_stage"] for row in result["observations"]],
+                ["root", "root", "prefix", "prefix"],
+            )
+            prefixes = result["trace_two_stage"]["extracted_prefixes"]
+            self.assertEqual(len(prefixes), 2)
+            self.assertEqual(
+                {row["factual_reward_provenance"] for row in prefixes},
+                {"root_terminal_factual_suffix"},
+            )
+            self.assertEqual(result["shared_prefix_cost_usd"], 0.0)
+            self.assertAlmostEqual(result["budget_matched_model_cost_usd"], 0.012)
+
     def test_trace_contrastive_dispatches_through_harbor_runner(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

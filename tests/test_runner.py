@@ -10,6 +10,7 @@ from adaptive_rollout.runner import (
     ContinuationFailure,
     _first_effective_modification,
     _validate_regrade_replay,
+    extract_root_prefix_checkpoints,
     plan_checkpoint_preparation,
     run_checkpoint_continuation,
     run_root_rollout,
@@ -17,6 +18,52 @@ from adaptive_rollout.runner import (
 
 
 class ContinuationRecoveryTest(unittest.TestCase):
+    def test_extracts_only_valid_internal_root_prefixes(self) -> None:
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            checkpoint_root = root / "job" / "trial" / "agent" / "checkpoints"
+            for step in (1, 2):
+                checkpoint = checkpoint_root / f"step-{step:04d}"
+                checkpoint.mkdir(parents=True)
+                files = {
+                    "agent_state.json": json.dumps({"messages": [{"role": "assistant"}]}).encode(),
+                    "staged.patch": b"",
+                    "unstaged.patch": b"",
+                    "untracked.tar.gz": b"fixture",
+                    "git_status.txt": b"",
+                }
+                for name, content in files.items():
+                    (checkpoint / name).write_bytes(content)
+                (checkpoint / "manifest.json").write_text(
+                    json.dumps(
+                        {
+                            "checkpoint_version": 1,
+                            "task_id": "task",
+                            "run_id": "root-run",
+                            "step": step,
+                            "repo": {"base_commit": "abc", "untracked_files": []},
+                            "agent": {"api_calls": step, "cost_usd": 0.001 * step},
+                            "files": {
+                                name: hashlib.sha256(content).hexdigest()
+                                for name, content in files.items()
+                            },
+                        }
+                    )
+                )
+
+            legal, rejected = extract_root_prefix_checkpoints(
+                root / "job",
+                task_id="task",
+                root_action_id="root-action-000",
+                final_api_calls=2,
+                destination_root=root / "saved",
+            )
+            self.assertEqual([row["step"] for row in legal], [1])
+            self.assertEqual(rejected[0]["reason"], "not_internal_prefix")
+            self.assertTrue(Path(legal[0]["path"]).is_dir())
+
     def test_finds_first_effective_modification_after_prefix(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             checkpoints = Path(temporary) / "trial" / "agent" / "checkpoints"

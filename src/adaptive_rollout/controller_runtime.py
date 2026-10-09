@@ -310,6 +310,14 @@ print(count)
 
 
 def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
+    if config.get("trace_two_stage") and not config.get("_trace_stage_child"):
+        from adaptive_rollout.trace_runtime import run_trace_two_stage
+
+        return run_trace_two_stage(
+            config,
+            config_base=config_base,
+            stage_runner=lambda child, base: run_controller(child, config_base=base),
+        )
     experiment_id = str(config["experiment_id"])
     output_dir = Path(config["output_dir"]).expanduser()
     if not output_dir.is_absolute():
@@ -501,20 +509,31 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
             factual_reward=(
                 float(raw["factual_reward"])
                 if raw.get("factual_reward") is not None
-                else None
+                else (
+                    float(raw["verified_endpoint_reward"])
+                    if raw.get("verified_endpoint_reward") is not None
+                    else None
+                )
             ),
             factual_reward_provenance=(
-                str(raw["factual_reward_provenance"])
-                if raw.get("factual_reward_provenance") is not None
-                else None
+                "verified_endpoint_reward"
+                if raw.get("verified_endpoint_reward") is not None
+                else (
+                    str(raw["factual_reward_provenance"])
+                    if raw.get("factual_reward_provenance") is not None
+                    else None
+                )
             ),
         )
+        if raw.get("factual_reward") is not None and raw.get("verified_endpoint_reward") is not None:
+            raise ValueError("Candidate cannot specify both factual_reward and verified_endpoint_reward")
         factual_reward = candidates[candidate_id].factual_reward
         if factual_reward is not None:
             if factual_reward not in (0.0, 1.0):
                 raise ValueError("factual_reward must be binary")
             if not raw.get("factual_reward_provenance"):
-                raise ValueError("factual_reward requires factual_reward_provenance")
+                if raw.get("verified_endpoint_reward") is None:
+                    raise ValueError("factual_reward requires factual_reward_provenance")
             if config.get("formal_protocol"):
                 raise ValueError(
                     "Formal evaluation candidates cannot inject factual_reward labels"
@@ -591,30 +610,42 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
     prefix_usage["wall_seconds_accounting"] = (
         next(iter(wall_sources)) if len(wall_sources) == 1 else "mixed"
     )
-    shared_prefix_cost = float(prefix_usage["cost_usd"])
-    prefix_budget = RemainingBudget(
+    shared_prefix_accounting = str(config.get("shared_prefix_accounting", "charged_here"))
+    if shared_prefix_accounting not in {"charged_here", "externally_charged"}:
+        raise ValueError("shared_prefix_accounting must be charged_here or externally_charged")
+    shared_prefix_cost = (
+        float(prefix_usage["cost_usd"])
+        if shared_prefix_accounting == "charged_here"
+        else 0.0
+    )
+    measured_prefix_budget = RemainingBudget(
         model_calls=int(prefix_usage["model_calls"]),
-        cost_usd=shared_prefix_cost,
+        cost_usd=float(prefix_usage["cost_usd"]),
         wall_seconds=float(prefix_usage["wall_seconds"]),
         input_tokens=int(prefix_usage["input_tokens"]),
         output_tokens=int(prefix_usage["output_tokens"]),
+    )
+    prefix_budget = (
+        measured_prefix_budget
+        if shared_prefix_accounting == "charged_here"
+        else RemainingBudget(0, 0.0, 0.0, 0, 0)
     )
     formal_prefix_budget = config.get("prefix_budget")
     if config.get("formal_protocol") and not root_mode:
         if formal_prefix_budget is None:
             raise ValueError("Formal checkpoint runs require prefix_budget")
-        if not _budget_fits(prefix_budget, _budget(formal_prefix_budget)):
+        if not _budget_fits(measured_prefix_budget, _budget(formal_prefix_budget)):
             raise ValueError("Checkpoint prefix usage exceeds its formal prefix budget")
     if not _budget_fits(prefix_budget, total_budget):
         raise ValueError("Deduplicated checkpoint prefix usage exceeds total budget")
     remaining = _remaining_after(
         total_budget,
-        calls=int(prefix_usage["model_calls"]),
-        cost=shared_prefix_cost,
-        wall=float(prefix_usage["wall_seconds"]),
+        calls=prefix_budget.model_calls,
+        cost=prefix_budget.cost_usd,
+        wall=prefix_budget.wall_seconds,
         tokens={
-            "input_tokens": int(prefix_usage["input_tokens"]),
-            "output_tokens": int(prefix_usage["output_tokens"]),
+            "input_tokens": prefix_budget.input_tokens or 0,
+            "output_tokens": prefix_budget.output_tokens or 0,
         },
     )
     observations: list[dict[str, Any]] = []
@@ -637,6 +668,16 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
             "parent_node_id": None,
             "created_by_decision_index": None,
             "observed_endpoint_reward": candidate.factual_reward,
+            "matched_terminal_factual_reward": (
+                candidate.factual_reward
+                if candidate.factual_reward_provenance == "root_terminal_factual_suffix"
+                else None
+            ),
+            "verified_endpoint_reward": (
+                candidate.factual_reward
+                if candidate.factual_reward_provenance == "verified_endpoint_reward"
+                else None
+            ),
             "terminal_reward": None,
             "factual_reward_provenance": candidate.factual_reward_provenance,
         }
@@ -1089,6 +1130,7 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                 **common,
                 run_id=row.branch_id,
                 rollout_state_path=output_dir / "states" / f"{row.branch_id}.json",
+                checkpoint_every=int(config.get("root_checkpoint_every", 0)),
             )
         else:
             assert row.checkpoint_path is not None and row.manifest is not None
@@ -1613,6 +1655,7 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
             "api_cost_risk": "provider request limits are soft and may overshoot by one request",
         },
         "shared_prefix_cost_usd": shared_prefix_cost,
+        "shared_prefix_accounting": shared_prefix_accounting,
         "shared_prefix_usage": prefix_usage,
         "incremental_model_cost_usd": sum(
             float(row["incremental_cost_usd"]) for row in observations

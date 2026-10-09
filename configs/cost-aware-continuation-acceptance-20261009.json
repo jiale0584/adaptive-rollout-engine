@@ -1,0 +1,73 @@
+{
+  "experiment_id": "cost-aware-continuation-acceptance-20261009",
+  "swebench_root": "~/Projects/SWE-bench_Pro-os",
+  "output_dir": "../datasets/cost-aware-continuation-acceptance-20261009",
+  "model": "deepseek/deepseek-flash",
+  "sandbox_provider": "alibaba-e2b",
+  "sampling": {"temperature": 0.7, "max_tokens": 8192},
+  "strategy": "cost_aware_contrastive",
+  "candidate_origin": "checkpoint",
+  "strategy_config": {
+    "online_prior_strength": 2.0,
+    "update_probability_from_observations": true,
+    "allow_continue": false
+  },
+  "contrastive_cost_model": {
+    "checkpoint_creation_seconds": 0.0,
+    "checkpoint_restore_seconds": 2.0,
+    "sandbox_seconds": 898.0,
+    "verifier_regrade_seconds": 300.0
+  },
+  "total_budget": {
+    "model_calls": 5,
+    "cost_usd": 0.03,
+    "wall_seconds": 1800,
+    "input_tokens": 300000,
+    "output_tokens": 20000,
+    "max_output_tokens_per_call": 8192
+  },
+  "action_budget": {
+    "model_calls": 2,
+    "cost_usd": 0.025,
+    "wall_seconds": 1200,
+    "input_tokens": 250000,
+    "output_tokens": 16384,
+    "max_output_tokens_per_call": 8192
+  },
+  "post_rollout_wall_reserve_seconds": 300,
+  "max_action_cost_usd": 0.025,
+  "max_actions": 1,
+  "max_concurrent_rollouts": 1,
+  "max_action_retries": 1,
+  "max_branches_per_candidate": 1,
+  "max_continuations_per_candidate": 0,
+  "prior_strength": 2.0,
+  "estimator_task_allowlist": [
+    "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+    "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+    "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+    "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59"
+  ],
+  "evidence_sources": [
+    {
+      "path": "../evidence/prefix-values-sampling-004-budget-20",
+      "role": "formal_continuation",
+      "continuations_sha256": "5431414c95acae1ffb7d977f7de60fc0ee96680b92a27dc8cf3a51f36866bd28"
+    },
+    {
+      "path": "../evidence/multitask-prefix-values-002",
+      "role": "formal_continuation",
+      "continuations_sha256": "900f51e9ff98bd63cff4b4a0bd78b3a0e64db4d9b3b5ec23e0720ed7e45d1374"
+    }
+  ],
+  "candidates": [
+    {
+      "candidate_id": "openlibrary-step-0003",
+      "task_id": "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59",
+      "checkpoint_id": "step-0003",
+      "expected_step": 3,
+      "checkpoint_path": "../runs/multitask-prefix-001/checkpoints/instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59/step-0003",
+      "verified_endpoint_reward": 0.0
+    }
+  ]
+}

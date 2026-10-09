@@ -131,6 +131,75 @@ def _find_checkpoint(job_dir: Path, step: int) -> Path:
     return candidates[0]
 
 
+def extract_root_prefix_checkpoints(
+    job_dir: Path,
+    *,
+    task_id: str,
+    root_action_id: str,
+    final_api_calls: int,
+    destination_root: Path,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Persist valid internal agent-step states from one completed Root trajectory."""
+    legal: list[dict[str, Any]] = []
+    rejected: list[dict[str, Any]] = []
+    candidates = sorted(job_dir.glob("*/agent/checkpoints/step-*"))
+    for source in candidates:
+        reason = None
+        try:
+            step = int(source.name.removeprefix("step-"))
+        except ValueError:
+            step = -1
+            reason = "invalid_step_directory"
+        manifest: dict[str, Any] | None = None
+        state: dict[str, Any] | None = None
+        if reason is None:
+            try:
+                manifest, state = load_checkpoint(source)
+            except Exception as exc:
+                reason = f"invalid_checkpoint:{type(exc).__name__}"
+        if reason is None and manifest is not None:
+            if manifest.get("task_id") != task_id:
+                reason = "task_mismatch"
+            elif int(manifest.get("step", -1)) != step:
+                reason = "manifest_step_mismatch"
+            elif int((manifest.get("agent") or {}).get("api_calls", -1)) != step:
+                reason = "agent_call_count_mismatch"
+            elif step <= 0 or step >= final_api_calls:
+                reason = "not_internal_prefix"
+        if reason is None and state is not None:
+            messages = state.get("messages") or []
+            if messages and str(messages[-1].get("role", "")).lower() == "exit":
+                reason = "terminal_agent_state"
+        if reason is not None:
+            rejected.append({"source_path": str(source), "step": step, "reason": reason})
+            continue
+
+        assert manifest is not None
+        destination = destination_root / root_action_id / source.name
+        if destination.exists():
+            existing, _ = load_checkpoint(destination)
+            if existing != manifest:
+                raise RuntimeError(f"Extracted checkpoint destination differs: {destination}")
+        else:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(source, destination)
+        from adaptive_rollout.dataset import checkpoint_fingerprint
+
+        legal.append(
+            {
+                "prefix_occurrence_id": f"{root_action_id}:{source.name}",
+                "root_action_id": root_action_id,
+                "step": step,
+                "path": str(destination),
+                "checkpoint_fingerprint": checkpoint_fingerprint(manifest),
+                "run_id": manifest.get("run_id"),
+                "consumed_model_calls": int(manifest["agent"]["api_calls"]),
+                "consumed_model_cost_usd": float(manifest["agent"]["cost_usd"]),
+            }
+        )
+    return legal, rejected
+
+
 def _find_phase_result(job_dir: Path) -> dict:
     candidates = list(job_dir.glob("*/agent/checkpoint-phase.json"))
     if len(candidates) != 1:
@@ -728,6 +797,7 @@ def run_root_rollout(
     budget_config: dict[str, Any] | None = None,
     rollout_state_path: Path | None = None,
     experiment_identity: str | None = None,
+    checkpoint_every: int = 0,
     sandbox_provider: str = DEFAULT_SANDBOX_PROVIDER,
 ) -> tuple[dict[str, Any], Path, Path]:
     """Run one budgeted rollout from the pristine task root and regrade it."""
@@ -755,6 +825,10 @@ def run_root_rollout(
         "phase=root",
         f"sampling_config={json.dumps(sampling_config or {}, separators=(',', ':'))}",
     ]
+    if checkpoint_every < 0:
+        raise ValueError("checkpoint_every cannot be negative")
+    if checkpoint_every:
+        kwargs.append(f"checkpoint_every={checkpoint_every}")
     budget = budget_config or {}
     total_wall_seconds = float(
         budget.get("total_wall_seconds")

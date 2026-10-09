@@ -111,6 +111,23 @@ class ComparisonProtocolTest(unittest.TestCase):
             trace["leakage_and_randomness"]["api_randomness_limit"],
         )
 
+    def test_v05_uses_online_two_stage_trace_without_overwriting_v04(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        old = root / "configs" / "algorithm-comparison-suite-trace-v0.4.json"
+        path = root / "configs" / "algorithm-comparison-suite-trace-v0.5.json"
+        self.assertTrue(old.is_file())
+        protocol = json.loads(path.read_text())
+        self.assertEqual(protocol["supersedes"], old.name)
+        self.assertEqual(len(protocol["strategies"]), 5)
+        self.assertEqual(protocol["two_stage"]["root_budget"], 6)
+        self.assertEqual(protocol["two_stage"]["expansion_factor"], 2)
+        self.assertTrue(protocol["two_stage"]["root_barrier"])
+        for name in ("trace_contrastive", "cost_aware_contrastive"):
+            self.assertEqual(protocol["strategies"][name]["candidate_origin"], "root")
+            self.assertEqual(protocol["strategies"][name]["trace_two_stage"], "two_stage")
+        self.assertTrue(protocol["comparison_rules"]["same_tasks_model_verifier_global_budget"])
+        self.assertTrue(protocol["metrics"]["report_separately"])
+
 
 if __name__ == "__main__":
     unittest.main()
