@@ -95,6 +95,8 @@ jobs:
           ARG SOURCE_DIGEST
           ARG AGENT_VERSION
           FROM ${BASE_IMAGE}
+          ARG SOURCE_DIGEST
+          ARG AGENT_VERSION
           LABEL io.adaptive-rollout.source-digest="${SOURCE_DIGEST}"
           LABEL io.adaptive-rollout.agent-version="${AGENT_VERSION}"
           USER root
