@@ -102,7 +102,11 @@ jobs:
           USER root
           SHELL ["/bin/bash", "-lc"]
           RUN set -euo pipefail; \
-              if ! command -v uv >/dev/null 2>&1; then curl -LsSf https://astral.sh/uv/install.sh | sh; fi; \
+              if ! command -v uv >/dev/null 2>&1; then \
+                if command -v curl >/dev/null 2>&1; then curl -LsSf https://astral.sh/uv/install.sh | sh; \
+                elif command -v wget >/dev/null 2>&1; then wget -qO- https://astral.sh/uv/install.sh | sh; \
+                else python3 -c 'import urllib.request; urllib.request.urlretrieve("https://astral.sh/uv/install.sh", "/tmp/uv-install.sh")' && sh /tmp/uv-install.sh; fi; \
+              fi; \
               export PATH=/root/.local/bin:$PATH; \
               uv tool install --python 3.12 "mini-swe-agent==${AGENT_VERSION}" --with litellm --with orjson --with fastapi; \
               mini-swe-agent --help >/dev/null
