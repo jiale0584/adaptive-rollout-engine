@@ -8,6 +8,8 @@ from harbor.environments.e2b import E2BEnvironment
 from harbor.models.task.config import NetworkMode
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from adaptive_rollout.image_refs import alibaba_image_reference
+
 
 class AlibabaE2BEnvironment(E2BEnvironment):
     """E2B adapter for Alibaba's 64-character template-name limit."""
@@ -16,8 +18,12 @@ class AlibabaE2BEnvironment(E2BEnvironment):
         super().__init__(*args, **kwargs)
         image_prefix = os.environ.get("ARE_ALIBABA_IMAGE_REGISTRY", "").rstrip("/")
         if image_prefix and self.task_env_config.docker_image:
-            image_name = self.task_env_config.docker_image.rsplit("/", 1)[-1]
-            self.task_env_config.docker_image = f"{image_prefix}/{image_name}"
+            agent_version = os.environ.get("ARE_ALIBABA_AGENT_VERSION", "2.4.6")
+            self.task_env_config.docker_image = alibaba_image_reference(
+                self.task_env_config.docker_image,
+                image_prefix,
+                agent_version,
+            )
             self.__dict__.pop("environment_id", None)
         env_hash = self.environment_id[:8]
         image_hash = hashlib.sha256(

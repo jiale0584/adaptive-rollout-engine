@@ -55,17 +55,25 @@ This is a two-trajectory infrastructure acceptance only. It does not establish s
 
 | Task | Static files / GHCR | Alibaba image | Template | Empty-patch smoke | Checkpoints |
 |---|---|---|---|---|---|
-| Ansible | Ready | Missing | Missing | Not run | Missing |
-| NodeBB | Ready | Missing | Missing | Not run | Missing |
-| OpenLibrary | Ready | Missing | Missing | Not run | Missing |
-| qutebrowser | Ready | Missing | Missing | Not run | Missing |
-| Vuls | Ready | Missing | Missing | Not run | Missing |
+| Ansible | Ready | Ready | Ready | Completed, reward 0.0 | Pending |
+| NodeBB | Ready | Ready | Ready | Completed, reward 0.0 | Pending |
+| OpenLibrary | Ready | Ready | Ready | Completed, reward 0.0 | Pending |
+| qutebrowser | Ready | Ready | Ready | Completed, reward 0.0 | Pending |
+| Vuls | Ready | Ready | Ready | Completed, reward 0.0 | Pending |
 
-All five local task packages contain task metadata, instruction, Dockerfile, verifier runner/parser/config, solution, and tests. Their declared 1 CPU, 4,096 MiB memory, 10,240 MiB storage, public verifier network, and 3,000-second agent/verifier limits are compatible with the existing adapter contract. Actual Alibaba compatibility is not claimed: NodeBB still needs Redis validation, qutebrowser needs Qt/Xvfb validation, Ansible needs its custom test tooling, and every image still needs ACR mirroring, template creation, empty-patch verification, and Step 3/7/12 checkpoint preparation. The existing manual GitHub Actions Skopeo workflow accepts each task ID and should be reused; no five-task paid sampling was run.
+All five local task packages contain task metadata, instruction, Dockerfile, verifier runner/parser/config, solution, and tests. GitHub Actions run `37916144880` mirrored Agent-ready images under deterministic Alibaba-safe tags. `datasets/task-environment-preparation-003.json` then created each template, started a fresh Alibaba sandbox, and completed the Harbor empty-patch verifier, including NodeBB's Redis, qutebrowser's Qt/Xvfb, and Ansible's custom test environment. All expected empty patches received reward 0.0, no smoke failure was recorded, and cleanup found zero residual experiment sandboxes. No model calls were made. Step 3/7/12 checkpoints remain pending.
+
+## Root Controller Acceptance
+
+Configuration: `configs/root-openlibrary-acceptance-001.json`
+
+Raw output (gitignored): `datasets/root-openlibrary-acceptance-001/controller_run.json`
+
+One pristine OpenLibrary Root action ran through the same bounded Controller and pristine-regrade path. It stopped at the configured three-call limit with `LimitsExceeded`, used `$0.001097814`, produced an empty patch, and received pristine reward 0.0. The outcome is a valid budget-truncated agent result rather than an infrastructure failure. Cumulative rollout plus regrade wall time was 58.08 seconds, reference sandbox cost was approximately `CNY 0.00378`, and experiment cleanup reported zero residual sandboxes. This is a schema and infrastructure acceptance, not a task-performance result.
 
 ## Later Comparisons
 
-`configs/algorithm-comparison-suite.json` fixes task partitions, model, sampling, verifier, budgets, checkpoint depths, and concurrency. Element/Flipt remain development tasks; the five new tasks are held out for final evaluation, and Adaptive estimator training is restricted to development tasks.
+`configs/algorithm-comparison-suite.json` fixes task partitions, model, sampling, verifier, budgets, checkpoint depths, and concurrency. Element, Flipt, NodeBB, and OpenLibrary are development tasks; Ansible, qutebrowser, and Vuls are held out for final evaluation. Adaptive estimator training is restricted to development tasks.
 
 After image/template smoke checks and checkpoint preparation, materialize Fixed and Adaptive controller configs from the shared suite and run:
 
@@ -75,4 +83,4 @@ uv run are-run-controller --config configs/CONTROLLER_FIXED.json
 uv run are-run-controller --config configs/CONTROLLER_ADAPTIVE.json
 ```
 
-Root remains available through `are-run`, but the suite marks it blocked on a matched root-budget/result adapter. Do not claim a fair Root/Fixed/Adaptive comparison until Root enforces the same aggregate stop lines and emits the same accounting schema. Root must pay all calls from the root; Fixed and Adaptive count a physically reused prefix once.
+Root now runs through `are-run-controller`, enforces the same aggregate call/cost/token/wall stop lines, and emits `are-controller-run-v0.2`. Root pays every call from the pristine task; Fixed and Adaptive count a physically reused prefix once. The infrastructure is ready for a fair design, but no fair performance comparison should be claimed until checkpoints and matched replicated runs exist for the frozen suite.

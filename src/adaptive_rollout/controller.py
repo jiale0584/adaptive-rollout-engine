@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Literal, Protocol
 
 
-ControllerAction = Literal["continue", "branch", "stop"]
+ControllerAction = Literal["continue", "branch", "root", "stop"]
 
 
 @dataclass(frozen=True)
@@ -38,11 +38,11 @@ class ControllerCandidate:
     task_id: str
     checkpoint_fingerprint: str
     checkpoint_features: dict[str, float]
-    estimate: BudgetValueEstimate
+    estimate: BudgetValueEstimate | None
     branch_count: int
     continuation_count: int
     observed_rewards: tuple[float, ...]
-    action: Literal["continue", "branch"]
+    action: Literal["continue", "branch", "root"]
     shared_prefix_cost_usd: float
 
 
@@ -54,7 +54,12 @@ class ControllerContext:
     completed_actions: int
     max_actions: int
     in_flight_actions: int = 0
-    allowed_actions: tuple[ControllerAction, ...] = ("continue", "branch", "stop")
+    allowed_actions: tuple[ControllerAction, ...] = (
+        "continue",
+        "branch",
+        "root",
+        "stop",
+    )
     verified_rewards: tuple[float, ...] = ()
 
 
@@ -136,7 +141,7 @@ class FixedAllocationController:
         item = self.plan[self.position]
         candidate_id = str(item["candidate_id"])
         action = str(item.get("action", "branch"))
-        if action not in {"branch", "continue"}:
+        if action not in {"branch", "continue", "root"}:
             raise ValueError(f"Unsupported fixed action: {action}")
         if action not in context.allowed_actions:
             raise ValueError(f"Fixed action is not allowed: {action}")
@@ -187,6 +192,8 @@ class AdaptiveAllocationController:
             if candidate.action not in context.allowed_actions:
                 continue
             estimate = candidate.estimate
+            if estimate is None:
+                continue
             uncertainty = estimate.uncertainty_upper - estimate.uncertainty_lower
             executions = candidate.branch_count + candidate.continuation_count
             exploration = self.exploration_weight * uncertainty / math.sqrt(1 + executions)

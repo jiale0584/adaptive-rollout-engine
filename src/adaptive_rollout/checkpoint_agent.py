@@ -97,16 +97,15 @@ class CheckpointAgent(InteractiveAgent):
         else:
             value = self.config.checkpoint_every
 
-        if value <= 0:
-            raise ValueError(
-                "checkpoint_every must be greater than zero"
-            )
+        if value < 0:
+            raise ValueError("checkpoint_every cannot be negative")
 
         return value
 
     def _should_checkpoint(self) -> bool:
-        return self.n_calls > 0 and (
-            self.n_calls % self._checkpoint_every() == 0
+        checkpoint_every = self._checkpoint_every()
+        return checkpoint_every > 0 and self.n_calls > 0 and (
+            self.n_calls % checkpoint_every == 0
         )
 
     def _stop_after_checkpoint_step(self) -> int:

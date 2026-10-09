@@ -2,7 +2,7 @@
 
 ## Implemented Runtime
 
-The first executable Budget-Aware Controller connects checkpoint-visible features, a budget-conditioned estimator, Fixed/Adaptive decisions, independent Alibaba continuations, Harbor verification, pristine regrade, and observed resource accounting.
+The executable Budget-Aware Controller connects Root/Fixed/Adaptive decisions, independent Alibaba rollouts, Harbor verification, pristine regrade, and observed resource accounting. Adaptive decisions additionally use checkpoint-visible features and a budget-conditioned estimator.
 
 Entry point:
 
@@ -82,7 +82,7 @@ Configuration: `configs/controller-acceptance-001.json`
 
 Output: `datasets/budget-controller-acceptance-001/controller_run.json`
 
-The run used Flipt Step 3, a 20-call aggregate budget split into at most two 10-call segments. It made the following decisions online:
+The run used Flipt Step 3 and at most two 10-call suffix segments. Under the current complete-experiment semantics, its configuration provides 23 calls, `$0.035`, and 3,000 seconds so the reused three-call, `$0.001901136`, 414.52-second prefix and both suffix reservations fit before execution. It made the following decisions online:
 
 | Decision | Action | Checkpoint | Estimate source/value | Calls | Reward | Suffix cost |
 |---:|---|---|---|---:|---:|---:|
@@ -110,9 +110,11 @@ The acceptance remained below `$0.035` per action and `$0.06` aggregate model-co
 
 ## Baselines And Fair Comparison
 
-Fixed and Adaptive allocation now have one executable entry point, identical segment runner, verifier, and output schema. A valid comparison must use identical candidate checkpoints, task assignment, model/sampling policy, aggregate calls, model-cost stop line, and verifier policy.
+Root, Fixed, and Adaptive allocation now have one executable entry point, identical scheduler, verifier, retry/cleanup policy, and `are-controller-run-v0.2` output schema. A valid comparison must use identical task assignment, model/sampling policy, aggregate calls, model-cost and wall stop lines, and verifier policy.
 
-Existing root execution remains available through `are-run`, but it does not yet expose the same root-level call/cost/time controls as checkpoint continuations. It must not be included in a claimed fair comparison until those controls and the unified result schema are added. Root Sampling must pay every root call; Fixed/Adaptive may count a physically reused shared prefix once and must report suffix costs separately.
+Root Sampling pays every call from a pristine task. Fixed/Adaptive count a physically reused shared prefix once and report suffix costs separately. Root launch is journaled before the paid rollout: after an ambiguous host interruption, the runner will not automatically issue a duplicate model rollout, while a verified completed rollout can resume with regrade only.
+
+The first real Root acceptance used `configs/root-openlibrary-acceptance-001.json`. Its single OpenLibrary action stopped at the configured three-call limit, cost `$0.001097814`, produced an empty patch, and received pristine reward 0.0 without infrastructure failures. Total rollout plus regrade wall was 58.08 seconds and cleanup reported zero residual sandboxes. This validates the path and accounting, not comparative performance.
 
 No offline reward table is used to choose an unexecuted action. Historical formal observations train the estimator; action rewards become visible only after their own Harbor/regrade completes. This run does not claim Adaptive outperforms Fixed or Root.
 
@@ -128,17 +130,17 @@ No offline reward table is used to choose an unexecuted action. Historical forma
 | qutebrowser | Python + Qt/Xvfb | ELF parser and GUI version model, Hypothesis | High |
 | Vuls | Go | SBOM/PURL parsing, `go test` | Low-medium |
 
-For all five, the task metadata, instruction, Dockerfile, solution, verifier scripts, parser, tests, and recorded SHA-256 entries were verified. Dockerfile source images match `task.toml`, and all five GHCR manifests were reachable. None has yet been mirrored, templated, checkpointed, or run in Alibaba. OpenLibrary/Ansible/Vuls should be prepared first; qutebrowser should be the final compatibility canary because of Qt/Xvfb.
+For all five, the task metadata, instruction, Dockerfile, solution, verifier scripts, parser, tests, and recorded SHA-256 entries were verified. GitHub Actions run `37916144880` produced Agent-ready Alibaba images, and `datasets/task-environment-preparation-003.json` records successful template creation, sandbox startup, and empty-patch Harbor verification for every task. Each expected empty patch received reward 0.0 and cleanup reported zero residual sandboxes. Step 3/7/12 checkpoints have not yet been prepared.
 
 ## Remaining Limitations
 
 - Eighteen formal observations across two tasks cannot calibrate the estimator or establish ranking quality.
 - Exact checkpoint-budget cells generally have one observation; evolved checkpoints use cold start.
 - Cost limits remain pre-request soft limits and can overshoot by one request.
-- Segment wall limits apply to rollout execution; pristine regrade time is measured afterward, so the aggregate wall budget can overshoot by verification time.
+- Action wall limits reserve post-rollout time for patch export and pristine regrade; external shutdown latency can still cause small wall-time overruns.
 - Aggregate input/output token budgets are checked at segment boundaries, but are not enforced inside an in-flight Agent segment and can overshoot by one segment.
 - Bounded concurrent scheduling is implemented and accepted at concurrency 2; see `parallel-controller-acceptance.md`. Larger concurrency levels have not been validated.
-- Full host-crash scheduler resume and root-level matched budget controls remain future work.
+- Completed-action scheduler resume and conservative Root launch recovery are implemented; arbitrary process death during every scheduler mutation is not fully transactional.
 - Four or more heterogeneous tasks need Phase A checkpoints plus at least three randomized continuations per checkpoint-budget cell before a pilot algorithm comparison; five is preferable for probability fitting.
 
-The next priority is heterogeneous task preparation and replicated crossed-budget data, not a large Controller benchmark or a complex learned policy.
+The next priority is heterogeneous checkpoint preparation and replicated crossed-budget data, not a large Controller benchmark or a complex learned policy.

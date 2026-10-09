@@ -1,15 +1,17 @@
 {
-  "schema_version": "are-algorithm-comparison-suite-v0.1",
-  "status": "preparation_only",
+  "schema_version": "are-algorithm-comparison-suite-v0.2",
+  "status": "checkpoint_preparation",
+  "experiment_seed": 20261009,
+  "replicate_identity": "task_id-strategy-seed-replicate",
   "task_inventory": "controller-heterogeneous-tasks.json",
   "development_task_ids": [
     "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
-    "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1"
+    "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+    "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+    "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59"
   ],
   "evaluation_task_ids": [
     "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
-    "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
-    "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59",
     "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24",
     "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
   ],
@@ -18,6 +20,8 @@
     "sampling": {"temperature": 0.7, "max_tokens": 8192},
     "sandbox_provider": "alibaba-e2b",
     "verifier_policy": "harbor_task_verifier_with_pristine_patch_regrade",
+    "result_schema": "are-controller-run-v0.2",
+    "budget_scope": "complete_experiment_including_deduplicated_checkpoint_prefixes",
     "checkpoint_steps": [3, 7, 12],
     "total_budget": {
       "model_calls": 60,
@@ -31,12 +35,14 @@
       "wall_seconds": 1200,
       "max_output_tokens_per_call": 8192
     },
+    "post_rollout_wall_reserve_seconds": 240,
     "max_concurrent_rollouts": 2
   },
   "strategies": {
     "root_sampling": {
-      "entrypoint": "are-run",
-      "status": "blocked_on_matched_root_budget_adapter",
+      "entrypoint": "are-run-controller",
+      "strategy": "root",
+      "status": "ready",
       "cost_rule": "charge every root model call"
     },
     "fixed_branching": {
@@ -54,6 +60,12 @@
   "leakage_policy": {
     "estimator_training": "development_task_ids only",
     "final_reporting": "evaluation_task_ids only",
-    "evaluation_rewards_visible_during_allocation": "completed actions in the same online run only"
+    "evaluation_rewards_visible_during_allocation": "completed actions in the same online run only",
+    "holdout_prohibitions": [
+      "estimator fitting",
+      "feature selection",
+      "policy tuning",
+      "algorithm changes based on final reward"
+    ]
   }
 }

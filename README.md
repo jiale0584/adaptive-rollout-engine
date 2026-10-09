@@ -20,6 +20,8 @@ Implemented:
 6. Prefix-only feature extraction, constant/logistic/LLM-critic estimators, and grouped evaluation.
 7. Alibaba Agent Sandbox integration through Harbor, including remote ACR image preparation and a real checkpoint/branch/regrade canary.
 8. Executable Fixed/Adaptive Budget-Aware Controller with smoothed empirical value estimates, online BRANCH/CONTINUE/STOP decisions, bounded parallel execution, and reserved plus observed budget accounting.
+9. Root Sampling through the same Controller budget, retry, cleanup, pristine-regrade, and `are-controller-run-v0.2` result path as Fixed and Adaptive.
+10. Reproducible Alibaba environment preparation with image-reference provenance, template/sandbox startup, empty-patch verifier smoke checks, and finite cleanup.
 
 The prior local Ansible baseline and two fixed branches each received rollout and pristine-regrade reward `1.0`. These are local experiment results, not a broad benchmark claim. Raw runs are intentionally excluded from Git because they contain large trajectories, sandbox artifacts, and local paths.
 
@@ -34,7 +36,10 @@ Not implemented yet: Failure Localization and Counterfactual Recovery.
 - `checkpoint_agent.py`: serializes conversation/runtime state and resumes execution.
 - `harbor_agent.py`: thin Harbor adapter that uploads checkpoints into fresh sandboxes.
 - `alibaba_e2b.py`: narrow Harbor E2B compatibility adapter for Alibaba template naming, build semantics, and mirrored images.
+- `image_refs.py`: deterministic Alibaba-safe image tags shared by the adapter and image workflow.
 - `runner.py`: rollout, fixed branching, pristine regrade, and reusable continuation execution.
+- `controller_runtime.py`: unified Root/Fixed/Adaptive scheduling, reservations, recovery, and result accounting.
+- `task_preparation.py`: bounded parallel image/template/sandbox/verifier environment smoke checks.
 - `ingest.py`: normalizes Harbor artifacts into run records.
 - `dataset.py`: batch continuation collector, resume logic, aggregation, and JSONL export.
 - `features.py`: leakage-safe features derived only from checkpoint-visible state.
@@ -103,6 +108,17 @@ uv run are-prepare-alibaba-images \
 ```
 
 Use `--sandbox-provider alibaba-e2b` for `are-run`, or set `"sandbox_provider": "alibaba-e2b"` in dataset configs. Modal remains available as `modal`. See `docs/alibaba-agent-sandbox.md` for compatibility and operational details.
+
+Validate task environments without model calls after the images have been mirrored:
+
+```bash
+uv run are-prepare-task-environments \
+  --config configs/controller-heterogeneous-tasks.json \
+  --swebench-root ~/Projects/SWE-bench_Pro-os \
+  --output datasets/task-environment-preparation.json
+```
+
+This starts a fresh Alibaba sandbox for each task and runs its empty-patch Harbor verifier. Smoke jobs are unique to each preparation run rather than reused across potentially updated image tags. The command uses finite retries and experiment-scoped residual-sandbox cleanup.
 
 ## Rollouts
 
@@ -187,14 +203,14 @@ Rows represent `V(s, b) = P(success | checkpoint state s, remaining budget b)` a
 
 ## Budget-Aware Controller
 
-Run a Fixed or Adaptive controller against real checkpoint continuations with:
+Run a Root, Fixed, or Adaptive controller with:
 
 ```bash
 set -a; source ~/secrets.env; set +a
 uv run are-run-controller --config configs/controller-acceptance-001.json
 ```
 
-The controller persists each selected action before launching Harbor and runs up to `max_concurrent_rollouts` independent suffixes (default `1`). Calls, cost, wall time, and configured token envelopes are reserved before submission and settled against actual usage after pristine regrade. `BRANCH` restores the configured checkpoint independently; `CONTINUE` is legal only from the final checkpoint actually produced by a completed segment; an in-flight dependency is awaited instead of speculating on future state. Fixed and Adaptive configurations use the same worker pool, verifier, retry, cleanup, and accounting path. See `docs/parallel-controller-acceptance.md` for the two-way Alibaba acceptance.
+The controller persists each selected action before launching Harbor and runs up to `max_concurrent_rollouts` independent actions (default `1`). Calls, cost, wall time, and configured token envelopes are reserved before submission and settled against actual usage after pristine regrade. `ROOT` starts from the pristine task and charges every call. `BRANCH` restores the configured checkpoint independently; `CONTINUE` is legal only from the final checkpoint actually produced by a completed segment. Root, Fixed, and Adaptive use the same worker pool, verifier, finite retry, experiment-scoped cleanup, and `are-controller-run-v0.2` accounting path. See `docs/parallel-controller-acceptance.md` for real Alibaba acceptance evidence.
 
 ### Dataset Files
 
@@ -295,4 +311,4 @@ It verifies checkpoint identity sharing, branch count, reward aggregation, exclu
 
 ## Roadmap
 
-The next stage is heterogeneous checkpoint preparation and replicated crossed-budget collection for Controller evaluation. Root Sampling also needs the same root-level budget controls and result schema before a fair Fixed/Adaptive/Root comparison.
+The next stage is heterogeneous Step 3/7/12 checkpoint preparation and replicated crossed-budget collection for Controller evaluation. Root/Fixed/Adaptive now share budget controls and a result schema, but a comparative performance claim still requires matched replicated runs on the frozen task split.

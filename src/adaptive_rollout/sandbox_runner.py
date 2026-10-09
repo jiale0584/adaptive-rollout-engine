@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import time
 from pathlib import Path
 from typing import Any
@@ -86,7 +87,7 @@ def _write_result(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("phase", choices=("start", "resume"))
+    parser.add_argument("phase", choices=("start", "resume", "root"))
     parser.add_argument("--model", required=True)
     parser.add_argument("--config", type=Path)
     parser.add_argument("--task-file", type=Path)
@@ -131,11 +132,21 @@ def main() -> None:
 
         agent_started = time.monotonic()
         try:
-            if args.phase == "start":
+            if args.phase in {"start", "root"}:
                 if args.task_file is None:
-                    parser.error("--task-file is required for start")
+                    parser.error(f"--task-file is required for {args.phase}")
+                if args.phase == "root":
+                    if args.remaining_api_calls is not None:
+                        agent.config.step_limit = args.remaining_api_calls
+                    if args.remaining_cost_usd is not None:
+                        agent.config.cost_limit = args.remaining_cost_usd
+                    if args.remaining_wall_seconds is not None:
+                        agent.config.wall_time_limit_seconds = math.ceil(
+                            args.remaining_wall_seconds
+                        )
+                        agent._start_time = time.time()
                 result = agent.run(args.task_file.read_text(encoding="utf-8"))
-                if result.get("exit_status") != "CheckpointPause":
+                if args.phase == "start" and result.get("exit_status") != "CheckpointPause":
                     raise RuntimeError(
                         "Initial rollout ended before the requested checkpoint pause"
                     )
@@ -147,7 +158,9 @@ def main() -> None:
                 if args.remaining_cost_usd is not None:
                     agent.config.cost_limit = agent.cost + args.remaining_cost_usd
                 if args.remaining_wall_seconds is not None:
-                    agent.config.wall_time_limit_seconds = args.remaining_wall_seconds
+                    agent.config.wall_time_limit_seconds = math.ceil(
+                        args.remaining_wall_seconds
+                    )
                     agent._start_time = time.time()
                 result = agent.resume()
         except Exception:

@@ -18,7 +18,24 @@ from adaptive_rollout.runner import ContinuationFailure
 
 def write_checkpoint(path: Path) -> dict:
     path.mkdir()
-    state = {"messages": [{"role": "user", "content": "task"}]}
+    state = {
+        "messages": [
+            {"role": "user", "content": "task"},
+            {
+                "role": "assistant",
+                "content": "work",
+                "extra": {
+                    "response": {
+                        "usage": {
+                            "prompt_tokens": 7,
+                            "completion_tokens": 2,
+                            "prompt_tokens_details": {"cached_tokens": 5},
+                        }
+                    }
+                },
+            },
+        ]
+    }
     files = {
         "agent_state.json": json.dumps(state).encode(),
         "staged.patch": b"",
@@ -124,7 +141,7 @@ class ControllerRuntimeTest(unittest.TestCase):
                 "sandbox_provider": "alibaba-e2b",
                 "strategy": "adaptive",
                 "strategy_config": {"stop_on_success": True},
-                "total_budget": {"model_calls": 2, "cost_usd": 0.01, "wall_seconds": 100},
+                "total_budget": {"model_calls": 3, "cost_usd": 0.011, "wall_seconds": 100},
                 "action_budget": {"model_calls": 2, "cost_usd": 0.01, "wall_seconds": 100},
                 "max_actions": 1,
                 "max_branches_per_candidate": 1,
@@ -154,6 +171,9 @@ class ControllerRuntimeTest(unittest.TestCase):
             self.assertEqual(result["completed_actions"], 1)
             self.assertEqual(result["observations"][0]["action"], "branch")
             self.assertEqual(result["remaining_budget"]["model_calls"], 0)
+            self.assertEqual(result["shared_prefix_usage"]["input_tokens"], 7)
+            self.assertEqual(result["shared_prefix_usage"]["cached_tokens"], 5)
+            self.assertEqual(result["shared_prefix_usage"]["output_tokens"], 2)
             self.assertEqual(
                 result["observations"][0]["incremental_tokens"]["input_tokens"], 30
             )
@@ -170,7 +190,7 @@ class ControllerRuntimeTest(unittest.TestCase):
                 "model": "model",
                 "strategy": "fixed",
                 "fixed_plan": [{"candidate_id": "candidate", "action": "branch"}],
-                "total_budget": {"model_calls": 2, "cost_usd": 0.01, "wall_seconds": 100},
+                "total_budget": {"model_calls": 3, "cost_usd": 0.011, "wall_seconds": 200},
                 "action_budget": {"model_calls": 2, "cost_usd": 0.01, "wall_seconds": 100},
                 "max_actions": 1,
                 "max_action_retries": 1,
@@ -186,7 +206,12 @@ class ControllerRuntimeTest(unittest.TestCase):
                 "regrade unavailable",
                 stage="regrade_failure",
                 recoverable=True,
-                partial={"rollout_complete": True, "incremental_calls": 2},
+                partial={
+                    "rollout_complete": True,
+                    "incremental_calls": 2,
+                    "rollout_wall_seconds": 40,
+                    "regrade_wall_seconds": 5,
+                },
             )
             estimate = BudgetValueEstimate(
                 success_probability=0.5,
@@ -218,6 +243,8 @@ class ControllerRuntimeTest(unittest.TestCase):
             )
             self.assertEqual(decision["status"], "failed")
             self.assertEqual(decision["attempt"], 2)
+            self.assertEqual(decision["settled_usage"]["wall_seconds"], 50)
+            self.assertEqual(result["remaining_budget"]["wall_seconds"], 150)
             self.assertTrue(decision["failures"][0]["recoverable"])
             failures = list((root / "output" / "failures").glob("failure-*.json"))
             self.assertEqual(len(failures), 2)
@@ -285,11 +312,11 @@ class ControllerRuntimeTest(unittest.TestCase):
                     {"candidate_id": "second", "action": "branch"},
                 ],
                 "total_budget": {
-                    "model_calls": 4,
-                    "cost_usd": 0.02,
+                    "model_calls": 5,
+                    "cost_usd": 0.021,
                     "wall_seconds": 200,
-                    "input_tokens": 100,
-                    "output_tokens": 20,
+                    "input_tokens": 107,
+                    "output_tokens": 22,
                 },
                 "action_budget": {
                     "model_calls": 2,
@@ -407,8 +434,8 @@ class ControllerRuntimeTest(unittest.TestCase):
                 "strategy": "adaptive",
                 "strategy_config": {"stop_on_success": False},
                 "total_budget": {
-                    "model_calls": 2,
-                    "cost_usd": 0.01,
+                    "model_calls": 3,
+                    "cost_usd": 0.011,
                     "wall_seconds": 20,
                 },
                 "action_budget": {
@@ -445,6 +472,181 @@ class ControllerRuntimeTest(unittest.TestCase):
             self.assertEqual([row["action"] for row in result["observations"]], ["branch", "continue"])
             self.assertEqual(result["decisions"][1]["observed_rewards_before"]["candidate"], [0.0])
             self.assertEqual(len(calls), 2)
+
+    def test_root_rollouts_share_parallel_budget_infrastructure(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for task_id in ("task-a", "task-b"):
+                (root / "v2" / "tasks" / task_id).mkdir(parents=True)
+            intervals = {}
+            lock = threading.Lock()
+
+            def root_rollout(**kwargs):
+                run_id = kwargs["run_id"]
+                record = root / f"{run_id}.json"
+                record.write_text(
+                    json.dumps(
+                        {
+                            "steps": [
+                                {
+                                    "source": "agent",
+                                    "usage": {
+                                        "input_tokens": 20,
+                                        "cached_tokens": 10,
+                                        "output_tokens": 3,
+                                    },
+                                }
+                            ]
+                        }
+                    )
+                )
+                with lock:
+                    intervals[run_id] = [time.monotonic()]
+                time.sleep(0.04)
+                with lock:
+                    intervals[run_id].append(time.monotonic())
+                return (
+                    {
+                        "branch_record_path": str(record),
+                        "incremental_calls": 1,
+                        "incremental_cost": 0.003,
+                        "regrade_reward": 0.0,
+                        "final_api_calls": 1,
+                        "termination_reason": "LimitsExceeded",
+                        "patch_sha256": run_id,
+                        "first_effective_modification": None,
+                        "timing": {
+                            "rollout_wall_seconds": 2,
+                            "regrade_wall_seconds": 1,
+                            "agent_seconds": 1,
+                            "model_seconds": 0.5,
+                            "tool_seconds": 0.5,
+                            "patch_export_seconds": 0.1,
+                            "sandbox_and_harbor_overhead_seconds": 0.9,
+                        },
+                    },
+                    root / f"{run_id}-rollout",
+                    root / f"{run_id}-regrade",
+                )
+
+            config = {
+                "experiment_id": "root-parallel-test",
+                "output_dir": str(root / "output"),
+                "swebench_root": str(root),
+                "model": "model",
+                "strategy": "root",
+                "root_tasks": [
+                    {"candidate_id": "root-a", "task_id": "task-a"},
+                    {"candidate_id": "root-b", "task_id": "task-b"},
+                ],
+                "root_plan": [
+                    {"candidate_id": "root-a", "action": "root"},
+                    {"candidate_id": "root-b", "action": "root"},
+                ],
+                "total_budget": {
+                    "model_calls": 4,
+                    "cost_usd": 0.02,
+                    "wall_seconds": 40,
+                },
+                "action_budget": {
+                    "model_calls": 2,
+                    "cost_usd": 0.01,
+                    "wall_seconds": 20,
+                },
+                "max_actions": 2,
+                "max_concurrent_rollouts": 2,
+                "max_root_rollouts_per_task": 1,
+            }
+            with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test"}), patch(
+                "adaptive_rollout.controller_runtime.validate_sandbox_provider"
+            ), patch(
+                "adaptive_rollout.controller_runtime.run_root_rollout",
+                side_effect=root_rollout,
+            ):
+                output = run_controller(config, config_base=root)
+            result = json.loads(output.read_text())
+            first, second = intervals.values()
+            self.assertLess(max(first[0], second[0]), min(first[1], second[1]))
+            self.assertEqual(result["schema_version"], "are-controller-run-v0.2")
+            self.assertEqual(result["shared_prefix_cost_usd"], 0.0)
+            self.assertEqual(result["incremental_model_cost_usd"], 0.006)
+            self.assertEqual(result["budget_matched_model_cost_usd"], 0.006)
+            self.assertEqual(
+                [row["action"] for row in result["observations"]], ["root", "root"]
+            )
+            self.assertTrue(
+                all(row["checkpoint_path"] is None for row in result["observations"])
+            )
+
+    def test_root_regrade_retry_uses_existing_action_wall_reservation(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "v2" / "tasks" / "task-a").mkdir(parents=True)
+            record = root / "root.json"
+            record.write_text(
+                json.dumps(
+                    {
+                        "steps": [{"source": "agent", "usage": {}}],
+                    }
+                )
+            )
+            success = {
+                "branch_record_path": str(record),
+                "incremental_calls": 1,
+                "incremental_cost": 0.003,
+                "regrade_reward": 0.0,
+                "final_api_calls": 1,
+                "termination_reason": "Submitted",
+                "patch_sha256": "patch",
+                "first_effective_modification": None,
+                "timing": {"rollout_wall_seconds": 40, "regrade_wall_seconds": 5},
+            }
+            failure = ContinuationFailure(
+                "temporary regrade failure",
+                stage="regrade_failure",
+                recoverable=True,
+                partial={
+                    "rollout_complete": True,
+                    "rollout_wall_seconds": 40,
+                    "regrade_wall_seconds": 5,
+                    "incremental_calls": 1,
+                    "incremental_cost": 0.003,
+                },
+            )
+            config = {
+                "experiment_id": "root-regrade-retry",
+                "output_dir": str(root / "output"),
+                "swebench_root": str(root),
+                "model": "model",
+                "strategy": "root",
+                "root_tasks": [{"candidate_id": "root-a", "task_id": "task-a"}],
+                "total_budget": {
+                    "model_calls": 2,
+                    "cost_usd": 0.01,
+                    "wall_seconds": 100,
+                },
+                "action_budget": {
+                    "model_calls": 2,
+                    "cost_usd": 0.01,
+                    "wall_seconds": 100,
+                },
+                "post_rollout_wall_reserve_seconds": 20,
+                "max_actions": 1,
+                "max_action_retries": 1,
+            }
+            with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test"}), patch(
+                "adaptive_rollout.controller_runtime.validate_sandbox_provider"
+            ), patch(
+                "adaptive_rollout.controller_runtime.run_root_rollout",
+                side_effect=[failure, (success, root / "rollout", root / "regrade")],
+            ) as rollout:
+                output = run_controller(config, config_base=root)
+
+            result = json.loads(output.read_text())
+            self.assertEqual(rollout.call_count, 2)
+            self.assertEqual(result["completed_actions"], 1)
+            self.assertEqual(result["remaining_budget"]["wall_seconds"], 50)
+            self.assertEqual(result["observations"][0]["retry_wall_seconds"], 5)
 
 
 if __name__ == "__main__":

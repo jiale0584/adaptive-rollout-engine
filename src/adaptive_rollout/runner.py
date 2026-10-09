@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shutil
 import subprocess
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -61,6 +62,7 @@ def _run_harbor(
     agent_kwargs: list[str],
     agent_env: list[str] | None = None,
     sandbox_provider: str = DEFAULT_SANDBOX_PROVIDER,
+    timeout_seconds: float | None = None,
 ) -> Path:
     command = [
         "harbor",
@@ -89,6 +91,7 @@ def _run_harbor(
         cwd=swebench_root,
         env=env,
         check=True,
+        timeout=(max(1, math.ceil(timeout_seconds)) if timeout_seconds is not None else None),
     )
 
     job_dir = swebench_root / "jobs" / job_name
@@ -439,6 +442,35 @@ def run_checkpoint_continuation(
         f"sampling_config={json.dumps(sampling_config or {}, separators=(',', ':'))}",
     ]
     budget = budget_config or {}
+    total_wall_seconds = float(
+        budget.get("total_wall_seconds")
+        or budget.get("remaining_wall_seconds")
+        or 0.0
+    )
+    action_deadline = (
+        time.monotonic()
+        + max(
+            0.0,
+            total_wall_seconds
+            - float((state or {}).get("rollout_wall_seconds", 0.0))
+            - float(budget.get("prior_retry_wall_seconds") or 0.0),
+        )
+        if total_wall_seconds > 0
+        else None
+    )
+
+    def harbor_timeout() -> float | None:
+        if action_deadline is None:
+            return None
+        remaining_wall = action_deadline - time.monotonic()
+        if remaining_wall <= 0:
+            raise ContinuationFailure(
+                "Action wall budget was exhausted before Harbor launch",
+                stage="wall_budget_exhausted",
+                recoverable=False,
+            )
+        return remaining_wall
+
     for field in ("remaining_api_calls", "remaining_cost_usd", "remaining_wall_seconds"):
         if budget.get(field) is not None:
             kwargs.append(f"{field}={budget[field]}")
@@ -458,6 +490,7 @@ def run_checkpoint_continuation(
                 agent_env=agent_env
                 + [f"ARE_TASK_ID={task_id}", f"ARE_RUN_ID={job_name}"],
                 sandbox_provider=sandbox_provider,
+                timeout_seconds=harbor_timeout(),
             )
         except Exception as exc:
             failed_job_dir = swebench_root / "jobs" / branch_job_name
@@ -516,6 +549,7 @@ def run_checkpoint_continuation(
             agent="patch_replay:PatchReplayAgent",
             agent_kwargs=[f"source_job=jobs/{branch_job_name}"],
             sandbox_provider=sandbox_provider,
+            timeout_seconds=harbor_timeout(),
         )
         _validate_regrade_replay(regrade_job_dir)
     except Exception as exc:
@@ -598,12 +632,334 @@ def run_checkpoint_continuation(
             "agent_seconds": phase_result.get("agent_seconds"),
             "model_seconds": phase_result.get("model_seconds"),
             "tool_seconds": phase_result.get("tool_seconds"),
+            "patch_export_seconds": phase_result.get("patch_export_seconds"),
+            "sandbox_and_harbor_overhead_seconds": max(
+                0.0,
+                float(state["rollout_wall_seconds"])
+                - float(phase_result.get("restore_seconds") or 0.0)
+                - float(phase_result.get("agent_seconds") or 0.0)
+                - float(phase_result.get("patch_export_seconds") or 0.0),
+            ),
             "regrade_wall_seconds": regrade_seconds,
         },
         "regrade_only_retry": regrade_only_retry,
         "branch_record_path": str(branch_output),
     }
     return summary, branch_job_dir, regrade_job_dir
+
+
+def run_root_rollout(
+    *,
+    task_id: str,
+    model: str,
+    job_name: str,
+    run_id: str,
+    swebench_root: Path,
+    out_root: Path,
+    run_root: Path,
+    env: dict[str, str],
+    agent_env: list[str],
+    sampling_config: dict[str, Any] | None = None,
+    budget_config: dict[str, Any] | None = None,
+    rollout_state_path: Path | None = None,
+    experiment_identity: str | None = None,
+    sandbox_provider: str = DEFAULT_SANDBOX_PROVIDER,
+) -> tuple[dict[str, Any], Path, Path]:
+    """Run one budgeted rollout from the pristine task root and regrade it."""
+    root_identity = f"root:{task_id}"
+    state = (
+        _load_rollout_state(
+            rollout_state_path,
+            task_id=task_id,
+            branch_id=run_id,
+            experiment_identity=experiment_identity,
+            checkpoint_fingerprint=root_identity,
+        )
+        if rollout_state_path is not None
+        else None
+    )
+    rollout_job_name = f"{job_name}-{run_id}"
+    regrade_only_retry = state is not None
+    launch_state_path = (
+        rollout_state_path.with_suffix(".launch.json")
+        if rollout_state_path is not None
+        else None
+    )
+    kwargs = [
+        "config_file=v2/tooling/configs/mini_toolcall.yaml",
+        "phase=root",
+        f"sampling_config={json.dumps(sampling_config or {}, separators=(',', ':'))}",
+    ]
+    budget = budget_config or {}
+    total_wall_seconds = float(
+        budget.get("total_wall_seconds")
+        or budget.get("remaining_wall_seconds")
+        or 0.0
+    )
+    action_deadline = (
+        time.monotonic()
+        + max(
+            0.0,
+            total_wall_seconds
+            - float((state or {}).get("rollout_wall_seconds", 0.0))
+            - float(budget.get("prior_retry_wall_seconds") or 0.0),
+        )
+        if total_wall_seconds > 0
+        else None
+    )
+
+    def harbor_timeout() -> float | None:
+        if action_deadline is None:
+            return None
+        remaining_wall = action_deadline - time.monotonic()
+        if remaining_wall <= 0:
+            raise ContinuationFailure(
+                "Action wall budget was exhausted before Harbor launch",
+                stage="wall_budget_exhausted",
+                recoverable=False,
+            )
+        return remaining_wall
+
+    for field in ("remaining_api_calls", "remaining_cost_usd", "remaining_wall_seconds"):
+        if budget.get(field) is not None:
+            kwargs.append(f"{field}={budget[field]}")
+
+    if state is None:
+        if launch_state_path is not None and launch_state_path.exists():
+            launch = json.loads(launch_state_path.read_text(encoding="utf-8"))
+            for field, expected in (
+                ("task_id", task_id),
+                ("branch_id", run_id),
+                ("experiment_identity", experiment_identity),
+            ):
+                if launch.get(field) != expected:
+                    raise ContinuationFailure(
+                        f"Root launch journal {field} does not match the requested action",
+                        stage="artifact_retrieval_failure",
+                        recoverable=False,
+                    )
+            rollout_job_name = str(launch["harbor_job"])
+            rollout_job_dir = Path(launch["job_dir"])
+            try:
+                artifacts = _validate_rollout_artifacts(rollout_job_dir)
+            except ContinuationFailure as exc:
+                elapsed = max(0.0, time.time() - float(launch["started_at_epoch"]))
+                raise ContinuationFailure(
+                    "An interrupted Root launch has no complete reusable artifacts; "
+                    "refusing to risk a duplicate paid rollout",
+                    stage="ambiguous_rollout_failure",
+                    recoverable=False,
+                    partial={
+                        "rollout_wall_seconds": elapsed,
+                        "incremental_calls": int(budget.get("remaining_api_calls") or 0),
+                        "incremental_cost": float(budget.get("remaining_cost_usd") or 0.0),
+                        "usage_accounting": "conservative_reservation",
+                    },
+                ) from exc
+            rollout_seconds = max(
+                0.0, time.time() - float(launch["started_at_epoch"])
+            )
+            state = {
+                "schema_version": "are-rollout-state-v0.1",
+                "status": "rollout_complete",
+                "experiment_identity": experiment_identity,
+                "checkpoint_fingerprint": root_identity,
+                "task_id": task_id,
+                "branch_id": run_id,
+                "harbor_job": rollout_job_name,
+                "job_dir": str(rollout_job_dir),
+                "patch_sha256": artifacts["patch_sha256"],
+                "rollout_wall_seconds": rollout_seconds,
+            }
+            if rollout_state_path is not None:
+                _write_json_atomic(rollout_state_path, state)
+            launch_state_path.unlink(missing_ok=True)
+
+        if state is not None:
+            regrade_only_retry = True
+        else:
+            rollout_job_dir = swebench_root / "jobs" / rollout_job_name
+            if launch_state_path is not None:
+                _write_json_atomic(
+                    launch_state_path,
+                    {
+                        "schema_version": "are-root-launch-v0.1",
+                        "experiment_identity": experiment_identity,
+                        "task_id": task_id,
+                        "branch_id": run_id,
+                        "harbor_job": rollout_job_name,
+                        "job_dir": str(rollout_job_dir),
+                        "started_at": datetime.now(timezone.utc).isoformat(),
+                        "started_at_epoch": time.time(),
+                    },
+                )
+
+        if state is None:
+            rollout_started = time.monotonic()
+            artifacts = None
+            try:
+                rollout_job_dir = _run_harbor(
+                    swebench_root=swebench_root,
+                    env=env,
+                    task_id=task_id,
+                    model=model,
+                    job_name=rollout_job_name,
+                    agent="adaptive_rollout.harbor_agent:CheckpointHarborAgent",
+                    agent_kwargs=kwargs,
+                    agent_env=agent_env
+                    + [f"ARE_TASK_ID={task_id}", f"ARE_RUN_ID={job_name}"],
+                    sandbox_provider=sandbox_provider,
+                    timeout_seconds=harbor_timeout(),
+                )
+            except Exception as exc:
+                failed_job_dir = swebench_root / "jobs" / rollout_job_name
+                try:
+                    artifacts = _validate_rollout_artifacts(failed_job_dir)
+                except ContinuationFailure:
+                    raise ContinuationFailure(
+                        "Root launch failed without complete artifacts; refusing to risk "
+                        f"a duplicate paid rollout: {exc}",
+                        stage="ambiguous_rollout_failure",
+                        recoverable=False,
+                        partial={
+                            "rollout_wall_seconds": time.monotonic() - rollout_started,
+                            "incremental_calls": int(
+                                budget.get("remaining_api_calls") or 0
+                            ),
+                            "incremental_cost": float(
+                                budget.get("remaining_cost_usd") or 0.0
+                            ),
+                            "usage_accounting": "conservative_reservation",
+                        },
+                    ) from exc
+                rollout_job_dir = failed_job_dir
+            rollout_seconds = time.monotonic() - rollout_started
+            if artifacts is None:
+                artifacts = _validate_rollout_artifacts(rollout_job_dir)
+            state = {
+                "schema_version": "are-rollout-state-v0.1",
+                "status": "rollout_complete",
+                "experiment_identity": experiment_identity,
+                "checkpoint_fingerprint": root_identity,
+                "task_id": task_id,
+                "branch_id": run_id,
+                "harbor_job": rollout_job_name,
+                "job_dir": str(rollout_job_dir),
+                "patch_sha256": artifacts["patch_sha256"],
+                "rollout_wall_seconds": rollout_seconds,
+            }
+            if rollout_state_path is not None:
+                _write_json_atomic(rollout_state_path, state)
+            if launch_state_path is not None:
+                launch_state_path.unlink(missing_ok=True)
+
+        assert state is not None and artifacts is not None
+    else:
+        rollout_job_name = state["harbor_job"]
+        rollout_job_dir = Path(state["job_dir"])
+        artifacts = state["artifacts"]
+
+    phase_result = artifacts["phase_result"]
+    regrade_job_name = f"{job_name}-{run_id}-regrade"
+    regrade_started = time.monotonic()
+    try:
+        regrade_job_dir = _run_harbor(
+            swebench_root=swebench_root,
+            env=env,
+            task_id=task_id,
+            model="replay",
+            job_name=regrade_job_name,
+            agent="patch_replay:PatchReplayAgent",
+            agent_kwargs=[f"source_job=jobs/{rollout_job_name}"],
+            sandbox_provider=sandbox_provider,
+            timeout_seconds=harbor_timeout(),
+        )
+        _validate_regrade_replay(regrade_job_dir)
+    except Exception as exc:
+        raise ContinuationFailure(
+            str(exc),
+            stage="regrade_failure",
+            recoverable=True,
+            partial={
+                "rollout_complete": True,
+                "harbor_job": rollout_job_name,
+                "patch_sha256": artifacts["patch_sha256"],
+                "rollout_wall_seconds": state["rollout_wall_seconds"],
+                "regrade_wall_seconds": time.monotonic() - regrade_started,
+                "incremental_calls": phase_result["api_calls"],
+                "incremental_cost": phase_result["cost_usd"],
+            },
+        ) from exc
+    regrade_seconds = time.monotonic() - regrade_started
+    try:
+        branch_output = ingest(
+            rollout_job_dir,
+            out_root,
+            regrade_job_dir=regrade_job_dir,
+            checkpoint_restore={"enabled": False, "origin": "root"},
+            record_dir=run_root / "roots" / run_id,
+            record_filename="root.json",
+            run_id=run_id,
+        )
+        branch_record = json.loads(branch_output.read_text(encoding="utf-8"))
+        final_calls = phase_result.get("api_calls")
+        final_cost = phase_result.get("cost_usd")
+        if not isinstance(final_calls, int) or not isinstance(final_cost, (int, float)):
+            raise RuntimeError("Root phase result is missing budget state")
+    except Exception as exc:
+        raise ContinuationFailure(
+            str(exc),
+            stage="artifact_retrieval_failure",
+            recoverable=True,
+            partial={
+                "rollout_complete": True,
+                "regrade_complete": True,
+                "harbor_job": rollout_job_name,
+                "patch_sha256": artifacts["patch_sha256"],
+                "rollout_wall_seconds": state["rollout_wall_seconds"],
+                "regrade_wall_seconds": regrade_seconds,
+                "incremental_calls": phase_result.get("api_calls", 0),
+                "incremental_cost": phase_result.get("cost_usd", 0.0),
+            },
+        ) from exc
+    patch_seconds = float(phase_result.get("patch_export_seconds") or 0.0)
+    agent_seconds = float(phase_result.get("agent_seconds") or 0.0)
+    summary = {
+        "branch_id": run_id,
+        "harbor_job": rollout_job_name,
+        "sandbox_provider": sandbox_provider,
+        "trial_id": branch_record.get("task_id"),
+        "first_resumed_api_call": 1,
+        "final_api_calls": final_calls,
+        "incremental_calls": final_calls,
+        "final_cost": final_cost,
+        "incremental_cost": final_cost,
+        "first_effective_modification": _first_effective_modification(
+            rollout_job_dir, 0
+        ),
+        "rollout_reward": branch_record["result"]["rollout_reward"],
+        "regrade_reward": branch_record["result"]["regrade_reward"],
+        "resolved": branch_record["result"]["resolved"],
+        "patch_sha256": branch_record["patch"]["sha256"],
+        "termination_reason": phase_result.get("exit_status"),
+        "restore_seconds": None,
+        "timing": {
+            "rollout_wall_seconds": state["rollout_wall_seconds"],
+            "restore_seconds": None,
+            "agent_seconds": phase_result.get("agent_seconds"),
+            "model_seconds": phase_result.get("model_seconds"),
+            "tool_seconds": phase_result.get("tool_seconds"),
+            "patch_export_seconds": phase_result.get("patch_export_seconds"),
+            "sandbox_and_harbor_overhead_seconds": max(
+                0.0,
+                float(state["rollout_wall_seconds"]) - agent_seconds - patch_seconds,
+            ),
+            "regrade_wall_seconds": regrade_seconds,
+        },
+        "regrade_only_retry": regrade_only_retry,
+        "branch_record_path": str(branch_output),
+    }
+    return summary, rollout_job_dir, regrade_job_dir
 
 
 def run_rollout(

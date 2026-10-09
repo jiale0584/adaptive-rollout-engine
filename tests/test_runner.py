@@ -12,6 +12,7 @@ from adaptive_rollout.runner import (
     _validate_regrade_replay,
     plan_checkpoint_preparation,
     run_checkpoint_continuation,
+    run_root_rollout,
 )
 
 
@@ -171,6 +172,85 @@ class ContinuationRecoveryTest(unittest.TestCase):
             self.assertTrue(second["regrade_only_retry"])
             self.assertTrue(state_path.exists())
             self.assertEqual(second["incremental_calls"], 1)
+
+    def test_interrupted_root_without_artifacts_is_not_relaunched(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            state_path = root / "states" / "action-000.json"
+            launch_path = state_path.with_suffix(".launch.json")
+            launch_path.parent.mkdir(parents=True)
+            launch_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": "are-root-launch-v0.1",
+                        "experiment_identity": "identity",
+                        "task_id": "task-1",
+                        "branch_id": "action-000",
+                        "harbor_job": "interrupted-action-000",
+                        "job_dir": str(root / "jobs" / "interrupted-action-000"),
+                        "started_at_epoch": 1.0,
+                    }
+                )
+            )
+            with patch("adaptive_rollout.runner._run_harbor") as harbor:
+                with self.assertRaises(ContinuationFailure) as failure:
+                    run_root_rollout(
+                        task_id="task-1",
+                        model="model-1",
+                        job_name="retry",
+                        run_id="action-000",
+                        swebench_root=root,
+                        out_root=root / "out",
+                        run_root=root / "run",
+                        env={},
+                        agent_env=[],
+                        budget_config={
+                            "remaining_api_calls": 3,
+                            "remaining_cost_usd": 0.02,
+                            "remaining_wall_seconds": 100,
+                        },
+                        rollout_state_path=state_path,
+                        experiment_identity="identity",
+                    )
+
+            harbor.assert_not_called()
+            self.assertEqual(failure.exception.stage, "ambiguous_rollout_failure")
+            self.assertFalse(failure.exception.recoverable)
+            self.assertEqual(failure.exception.partial["incremental_calls"], 3)
+            self.assertEqual(failure.exception.partial["incremental_cost"], 0.02)
+
+    def test_root_launch_exception_is_conservatively_nonrecoverable(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            state_path = root / "states" / "action-000.json"
+            with patch(
+                "adaptive_rollout.runner._run_harbor",
+                side_effect=TimeoutError("connection lost"),
+            ):
+                with self.assertRaises(ContinuationFailure) as failure:
+                    run_root_rollout(
+                        task_id="task-1",
+                        model="model-1",
+                        job_name="root",
+                        run_id="action-000",
+                        swebench_root=root,
+                        out_root=root / "out",
+                        run_root=root / "run",
+                        env={},
+                        agent_env=[],
+                        budget_config={
+                            "remaining_api_calls": 3,
+                            "remaining_cost_usd": 0.02,
+                            "remaining_wall_seconds": 100,
+                        },
+                        rollout_state_path=state_path,
+                        experiment_identity="identity",
+                    )
+
+            self.assertEqual(failure.exception.stage, "ambiguous_rollout_failure")
+            self.assertFalse(failure.exception.recoverable)
+            self.assertEqual(failure.exception.partial["incremental_calls"], 3)
+            self.assertTrue(state_path.with_suffix(".launch.json").exists())
 
 
 if __name__ == "__main__":

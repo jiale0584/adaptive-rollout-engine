@@ -1,6 +1,6 @@
 {
-  "schema_version": "are-controller-task-candidates-v0.1",
-  "status": "configured_static_ready_cloud_resources_pending",
+  "schema_version": "are-controller-task-candidates-v0.2",
+  "status": "cloud_environment_ready_checkpoint_preparation_pending",
   "checkpoint_steps": [3, 7, 12],
   "swebench_root": "~/Projects/SWE-bench_Pro-os",
   "model": "deepseek/deepseek-flash",
@@ -38,10 +38,10 @@
       "test_framework": "ansible-test units / pytest on Python 3.9",
       "runtime_dependencies": ["Python 3.9", "ansible-test"],
       "source_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
-      "alibaba_image_status": "not_mirrored",
-      "alibaba_template_status": "not_built",
-      "checkpoint_status": "not_prepared",
-      "runtime_validation_status": "not_run",
+      "alibaba_image_status": "ready",
+      "alibaba_template_status": "ready",
+      "checkpoint_status": "pending",
+      "runtime_validation_status": "sandbox_and_empty_patch_verifier_ready",
       "compatibility_risk": "medium",
       "selection_reason": "Large plugin-based automation framework with custom test tooling, unlike Element and Flipt."
     },
@@ -53,10 +53,10 @@
       "test_framework": "Mocha",
       "runtime_dependencies": ["Node.js", "Redis daemon"],
       "source_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
-      "alibaba_image_status": "not_mirrored",
-      "alibaba_template_status": "not_built",
-      "checkpoint_status": "not_prepared",
-      "runtime_validation_status": "not_run",
+      "alibaba_image_status": "ready",
+      "alibaba_template_status": "ready",
+      "checkpoint_status": "pending",
+      "runtime_validation_status": "sandbox_and_empty_patch_verifier_ready",
       "compatibility_risk": "medium-high",
       "selection_reason": "Server-side JavaScript and a stateful local service add architecture and runtime diversity."
     },
@@ -68,10 +68,10 @@
       "test_framework": "pytest with binary/XML fixtures",
       "runtime_dependencies": ["Python", "checked-in MARC fixtures"],
       "source_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59",
-      "alibaba_image_status": "not_mirrored",
-      "alibaba_template_status": "not_built",
-      "checkpoint_status": "not_prepared",
-      "runtime_validation_status": "not_run",
+      "alibaba_image_status": "ready",
+      "alibaba_template_status": "ready",
+      "checkpoint_status": "pending",
+      "runtime_validation_status": "root_rollout_and_empty_patch_verifier_ready",
       "compatibility_risk": "low",
       "selection_reason": "Fixture-heavy parser work differs from UI state and network-service configuration tasks."
     },
@@ -83,10 +83,10 @@
       "test_framework": "pytest / Hypothesis / Qt",
       "runtime_dependencies": ["PyQt", "QtWebEngine", "Xvfb"],
       "source_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24",
-      "alibaba_image_status": "not_mirrored",
-      "alibaba_template_status": "not_built",
-      "checkpoint_status": "not_prepared",
-      "runtime_validation_status": "not_run",
+      "alibaba_image_status": "ready",
+      "alibaba_template_status": "ready",
+      "checkpoint_status": "pending",
+      "runtime_validation_status": "sandbox_and_empty_patch_verifier_ready",
       "compatibility_risk": "high",
       "selection_reason": "Desktop GUI and binary parsing provide the strongest system-library diversity."
     },
@@ -98,10 +98,10 @@
       "test_framework": "go test",
       "runtime_dependencies": ["Go toolchain"],
       "source_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07",
-      "alibaba_image_status": "not_mirrored",
-      "alibaba_template_status": "not_built",
-      "checkpoint_status": "not_prepared",
-      "runtime_validation_status": "not_run",
+      "alibaba_image_status": "ready",
+      "alibaba_template_status": "ready",
+      "checkpoint_status": "pending",
+      "runtime_validation_status": "sandbox_and_empty_patch_verifier_ready",
       "compatibility_risk": "low-medium",
       "selection_reason": "Security/SBOM domain and multi-ecosystem parsing diversify task semantics despite sharing Go with Flipt."
     }
@@ -114,9 +114,13 @@
   ],
   "resource_preparation": {
     "workflow": ".github/workflows/mirror-element-image.yml",
+    "workflow_run": "https://github.com/jiale0584/adaptive-rollout-engine/actions/runs/37916144880",
     "dispatch_input": "task_id",
     "required_repository_secrets": ["ACR_REGISTRY", "ACR_USERNAME", "ACR_PASSWORD"],
+    "environment_smoke_result": "../datasets/task-environment-preparation-003.json",
+    "environment_smoke_status": "all_five_ready",
+    "residual_sandboxes_terminated": 0,
     "paid_sampling_approved": false,
-    "next_order": ["OpenLibrary", "Ansible", "Vuls", "NodeBB", "qutebrowser"]
+    "next_step": "prepare_step_3_7_12_checkpoints"
   }
 }

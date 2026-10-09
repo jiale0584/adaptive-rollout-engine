@@ -20,9 +20,9 @@
   },
   "prior_strength": 2.0,
   "total_budget": {
-    "model_calls": 20,
-    "cost_usd": 0.03,
-    "wall_seconds": 2400,
+    "model_calls": 23,
+    "cost_usd": 0.035,
+    "wall_seconds": 3000,
     "input_tokens": 1200000,
     "output_tokens": 50000,
     "max_output_tokens_per_call": 8192
@@ -61,6 +61,7 @@
       "task_id": "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
       "checkpoint_id": "step-0003",
       "expected_step": 3,
+      "prefix_wall_seconds": 414.52,
       "checkpoint_path": "../runs/prefix-values-sampling-002/checkpoints/instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1/step-0003"
     }
   ]

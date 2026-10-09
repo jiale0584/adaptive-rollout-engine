@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shlex
+import time
 from pathlib import Path
 from typing import Any, Literal
 
@@ -21,7 +22,7 @@ _PHASE_RESULT = "/logs/agent/checkpoint-phase.json"
 
 
 class CheckpointHarborAgentOptions(MiniSweAgentOptions):
-    phase: Literal["start", "resume"] = "start"
+    phase: Literal["start", "resume", "root"] = "start"
     checkpoint_step: int = 0
     checkpoint_every: int | None = None
     checkpoint_path: str = ""
@@ -50,8 +51,8 @@ class CheckpointHarborAgent(LockedMiniSwe):
         **kwargs,
     ) -> None:
         super().__init__(*args, **kwargs)
-        if phase not in {"start", "resume"}:
-            raise ValueError("phase must be 'start' or 'resume'")
+        if phase not in {"start", "resume", "root"}:
+            raise ValueError("phase must be 'start', 'resume', or 'root'")
         self._phase = phase
         self._checkpoint_step = int(checkpoint_step)
         self._checkpoint_every = (
@@ -138,6 +139,9 @@ class CheckpointHarborAgent(LockedMiniSwe):
                     "ARE_STOP_AFTER_CHECKPOINT_STEP": str(self._checkpoint_step),
                 }
             )
+        elif self._phase == "root":
+            # Root is an ordinary pristine rollout, not checkpoint preparation.
+            env["ARE_CHECKPOINT_EVERY"] = "0"
 
         python = "$HOME/.local/share/uv/tools/mini-swe-agent/bin/python"
         command = (
@@ -173,7 +177,19 @@ class CheckpointHarborAgent(LockedMiniSwe):
             + "2>&1 </dev/null | tee /logs/agent/mini-swe-agent.txt"
         )
 
-        await self.exec_as_agent(environment, command=command, env=env)
+        command_timeout = None
+        if self._remaining_wall_seconds is not None:
+            command_timeout = max(1, int(self._remaining_wall_seconds))
+            command = (
+                f"timeout -k 30 {command_timeout} bash -c {shlex.quote(command)}"
+            )
+        await self.exec_as_agent(
+            environment,
+            command=command,
+            env=env,
+            timeout_sec=(command_timeout + 60 if command_timeout is not None else None),
+        )
+        patch_started = time.monotonic()
         capture = await environment.exec(
             command=(
                 "mkdir -p /logs/agent; "
@@ -186,5 +202,18 @@ class CheckpointHarborAgent(LockedMiniSwe):
             ),
             user="root",
             timeout_sec=300,
+        )
+        patch_seconds = time.monotonic() - patch_started
+        timing_script = (
+            "import json; "
+            f"p={_PHASE_RESULT!r}; "
+            "d=json.load(open(p)); "
+            f"d['patch_export_seconds']={patch_seconds!r}; "
+            "open(p,'w').write(json.dumps(d, indent=2))"
+        )
+        await environment.exec(
+            command=f"{python} -c {shlex.quote(timing_script)}",
+            user="root",
+            timeout_sec=30,
         )
         self.logger.info(f"model.patch bytes: {(capture.stdout or '').strip()}")

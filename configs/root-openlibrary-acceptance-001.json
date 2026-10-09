@@ -1,0 +1,46 @@
+{
+  "experiment_id": "root-openlibrary-acceptance-001",
+  "experiment_seed": 20261009,
+  "replicate": 0,
+  "swebench_root": "~/Projects/SWE-bench_Pro-os",
+  "output_dir": "../datasets/root-openlibrary-acceptance-001",
+  "model": "deepseek/deepseek-flash",
+  "sandbox_provider": "alibaba-e2b",
+  "sampling": {
+    "temperature": 0.7,
+    "max_tokens": 8192
+  },
+  "strategy": "root",
+  "root_tasks": [
+    {
+      "candidate_id": "openlibrary-root-r0",
+      "task_id": "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59"
+    }
+  ],
+  "root_plan": [
+    {"candidate_id": "openlibrary-root-r0", "action": "root"}
+  ],
+  "total_budget": {
+    "model_calls": 3,
+    "cost_usd": 0.02,
+    "wall_seconds": 1800,
+    "input_tokens": 300000,
+    "output_tokens": 24576,
+    "max_output_tokens_per_call": 8192
+  },
+  "action_budget": {
+    "model_calls": 3,
+    "cost_usd": 0.02,
+    "wall_seconds": 1800,
+    "input_tokens": 300000,
+    "output_tokens": 24576,
+    "max_output_tokens_per_call": 8192
+  },
+  "max_action_cost_usd": 0.035,
+  "max_actions": 1,
+  "max_concurrent_rollouts": 1,
+  "max_action_retries": 1,
+  "max_root_rollouts_per_task": 1,
+  "post_rollout_wall_reserve_seconds": 300,
+  "sandbox_price_cny_per_hour": 0.234
+}
