@@ -81,3 +81,11 @@ All three manifests share source run ID `prefix-values-sampling-002-flipt-alibab
 Measured Flipt timing was 380.01 seconds for environment/template setup, 4.75 seconds for Agent setup, 24.57 seconds for Harbor's Agent execution span, 15.41 seconds inside the checkpoint Agent, and 2.14 seconds for the verifier. The full Harbor wall span was 414.52 seconds. At the published `¥0.234/hour` reference rate, that span is approximately `¥0.027` of sandbox runtime; template-build, ACR, and network charges remain unavailable. The Alibaba sandbox listing returned zero active instances after completion.
 
 The strict Sampling 002 canary dry-run now validates six unique checkpoint states, reports zero missing checkpoints and `ready_for_collection=true`, with observed shared-prefix model cost `$0.011401278`. Phase A is complete: Element `3/3`, Flipt `3/3`, overall `6/6`. Phase B Canary is technically ready but was not started.
+
+## Phase B Canary Acceptance
+
+The formal six-cell Canary completed on 2026-10-09. All six continuations and all six pristine regrades completed on their first attempt, with zero infrastructure failures and zero active sandboxes remaining afterward. Every continuation produced an empty patch and pristine reward `0.0`; all were valid budget-truncated task failures.
+
+The Canary used 87 suffix calls, 2,023,933 input tokens, 1,902,720 cached tokens, and 41,768 output tokens for `$0.097901820`. Deduplicating the two shared Phase A roots gives `$0.109303098` of measured prefix-plus-suffix model cost. Summed rollout and regrade wall time was 1,137.18 seconds, corresponding to approximately `CNY 0.074` at the published reference sandbox rate. Full per-checkpoint accounting, paths, integrity evidence, and signal analysis are in `docs/sampling-002-canary-report.md`.
+
+The strict expansion dry-run reports `ready_for_collection=true`, so the formal Expansion entry gate is satisfied. Expansion was not started. The current six all-zero, one-sample-per-cell labels are not sufficient to fit or validate a Prefix Value Estimator; the frozen Expansion is the minimum next experiment capable of measuring within-checkpoint outcome variation.
