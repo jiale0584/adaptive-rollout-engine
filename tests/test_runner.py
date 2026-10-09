@@ -27,6 +27,22 @@ class ContinuationRecoveryTest(unittest.TestCase):
 
             self.assertEqual(_validate_regrade_replay(Path(temporary)), 0.0)
 
+    def test_rejects_missing_verifier_command(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            trial = Path(temporary) / "trial"
+            (trial / "agent").mkdir(parents=True)
+            (trial / "verifier").mkdir()
+            (trial / "agent" / "replay.json").write_text(
+                json.dumps({"patch": None})
+            )
+            (trial / "verifier" / "reward.txt").write_text("0.0")
+            (trial / "verifier" / "run-script-stderr.txt").write_text(
+                "/tests/run_script.sh: line 31: go: command not found\n"
+            )
+
+            with self.assertRaisesRegex(RuntimeError, "required command"):
+                _validate_regrade_replay(Path(temporary))
+
     def test_plans_nested_checkpoints_from_one_prefix(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

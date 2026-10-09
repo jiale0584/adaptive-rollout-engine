@@ -84,6 +84,8 @@ On 2026-10-09 the Flipt task completed its real prefix run on the first attempt:
 - The empty patch and verifier reward `0.0` were retained as a valid task outcome. No retry was used.
 - The strict six-cell dry-run reports `ready_for_collection=true`; Phase B was not started.
 
+Later Flipt verification exposed another Alibaba compatibility difference: sandbox commands did not inherit the task image's `/usr/local/go/bin` PATH entry. This made both Agent-side `go` commands and Harbor verifier scripts report `go: command not found`, while the task harness converted the verifier failure into numeric reward zero. `AlibabaE2BEnvironment.exec` now explicitly prepends `/usr/local/go/bin` while preserving the sandbox PATH. Pristine regrade validation also rejects explicit `command not found` stderr so future toolchain failures are recorded as recoverable verifier infrastructure failures rather than task labels.
+
 ## Official References
 
 - <https://help.aliyun.com/zh/functioncompute/e2b-sdk-integration-parameter-description>

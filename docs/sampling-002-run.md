@@ -89,3 +89,11 @@ The formal six-cell Canary completed on 2026-10-09. All six continuations and al
 The Canary used 87 suffix calls, 2,023,933 input tokens, 1,902,720 cached tokens, and 41,768 output tokens for `$0.097901820`. Deduplicating the two shared Phase A roots gives `$0.109303098` of measured prefix-plus-suffix model cost. Summed rollout and regrade wall time was 1,137.18 seconds, corresponding to approximately `CNY 0.074` at the published reference sandbox rate. Full per-checkpoint accounting, paths, integrity evidence, and signal analysis are in `docs/sampling-002-canary-report.md`.
 
 The strict expansion dry-run reports `ready_for_collection=true`, so the formal Expansion entry gate is satisfied. Expansion was not started. The current six all-zero, one-sample-per-cell labels are not sufficient to fit or validate a Prefix Value Estimator; the frozen Expansion is the minimum next experiment capable of measuring within-checkpoint outcome variation.
+
+## Zero-Reward Diagnosis
+
+Post-Canary trajectory analysis found no Patch extraction defect: all six continuations performed only reads and searches, and every intermediate Git snapshot was clean. Five branches exhausted exactly 15 suffix calls; Element Step 12 stopped after 12 because its final request crossed the `$0.02` pre-request soft cost limit.
+
+Two isolated 30-call Step 7 diagnostics first edited at suffix calls 17 (Element) and 19 (Flipt). Both produced patches that received corrected pristine reward `1.0`, for combined suffix model cost `$0.056614896`. This demonstrates late implementation under the longer policy but does not alter the frozen Canary labels or prove a causal success-rate improvement.
+
+The diagnosis also found that Alibaba omitted `/usr/local/go/bin` from command PATH, causing all original Flipt verifiers to execute zero tests. The adapter now prefixes the task-toolchain PATH, and regrade validation rejects explicit `command not found` failures. Regrade-only validation of all three formal empty Flipt patches still returned `0.0`; regrade of the diagnostic Flipt patch returned `1.0`. Full evidence and the Expansion recommendation are in `docs/sampling-002-zero-reward-diagnosis.md`.

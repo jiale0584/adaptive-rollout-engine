@@ -150,6 +150,14 @@ def _validate_regrade_replay(job_dir: Path) -> float:
         raise RuntimeError(
             f"Pristine regrade patch application failed: {replay.get('apply_out', '')}"
         )
+    verifier_stderr = list(job_dir.glob("*/verifier/run-script-stderr.txt"))
+    if len(verifier_stderr) == 1:
+        stderr = verifier_stderr[0].read_text(encoding="utf-8", errors="replace")
+        if "command not found" in stderr:
+            raise RuntimeError(
+                "Pristine regrade verifier could not start a required command: "
+                + stderr.strip()
+            )
     reward = read_reward(find_scored_trial(job_dir))
     if not isinstance(reward, (int, float)):
         raise RuntimeError("Pristine regrade completed without a numeric reward")

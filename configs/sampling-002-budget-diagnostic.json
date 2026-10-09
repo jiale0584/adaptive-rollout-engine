@@ -1,0 +1,49 @@
+{
+  "experiment_id": "prefix-values-sampling-002-budget-diagnostic-001",
+  "swebench_root": "~/Projects/SWE-bench_Pro-os",
+  "output_dir": "../datasets/prefix-values-sampling-002-budget-diagnostic-001",
+  "model": "deepseek/deepseek-flash",
+  "sandbox_provider": "alibaba-e2b",
+  "sampling": {
+    "temperature": 0.7
+  },
+  "budget": {
+    "remaining_api_calls": 30,
+    "remaining_cost_usd": 0.028,
+    "remaining_wall_seconds": 1800
+  },
+  "continuations_per_checkpoint": 1,
+  "max_attempts_per_branch": 1,
+  "collection_limits": {
+    "max_observed_model_cost_usd": 0.06,
+    "max_observed_wall_seconds": 7200,
+    "stop_on_unrecoverable_failure": true,
+    "stop_on_retry_exhausted": true
+  },
+  "tasks": [
+    {
+      "task_id": "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+      "task_group": "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+      "shared_prefix_trajectory": true,
+      "checkpoints": [
+        {
+          "checkpoint_id": "step-0007",
+          "expected_step": 7,
+          "path": "../runs/prefix-values-sampling-002/checkpoints/instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan/step-0007"
+        }
+      ]
+    },
+    {
+      "task_id": "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+      "task_group": "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+      "shared_prefix_trajectory": true,
+      "checkpoints": [
+        {
+          "checkpoint_id": "step-0007",
+          "expected_step": 7,
+          "path": "../runs/prefix-values-sampling-002/checkpoints/instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1/step-0007"
+        }
+      ]
+    }
+  ]
+}

@@ -23,6 +23,12 @@ class AlibabaE2BEnvironment(E2BEnvironment):
         ).hexdigest()[:8]
         self._template_name = f"are-{env_hash}-{image_hash}-v5"
 
+    async def exec(self, command: str, *args, **kwargs):
+        # Alibaba execs omit image PATH entries such as the Go toolchain. Use a
+        # shell export because SDK env overrides do not replace PATH reliably.
+        command = f'export PATH="/usr/local/go/bin:$PATH"; {command}'
+        return await super().exec(command, *args, **kwargs)
+
     async def _create_template(self):
         """Build once because Alibaba templates cannot be rebuilt after failure."""
         if self.task_env_config.docker_image:
