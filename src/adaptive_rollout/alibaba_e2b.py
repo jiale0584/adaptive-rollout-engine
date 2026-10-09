@@ -3,8 +3,10 @@ from __future__ import annotations
 import hashlib
 import os
 
-from e2b import AsyncTemplate, Template
+from e2b import AsyncSandbox, AsyncTemplate, Template
 from harbor.environments.e2b import E2BEnvironment
+from harbor.models.task.config import NetworkMode
+from tenacity import retry, stop_after_attempt, wait_exponential
 
 
 class AlibabaE2BEnvironment(E2BEnvironment):
@@ -28,6 +30,30 @@ class AlibabaE2BEnvironment(E2BEnvironment):
         # shell export because SDK env overrides do not replace PATH reliably.
         command = f'export PATH="/usr/local/go/bin:$PATH"; {command}'
         return await super().exec(command, *args, **kwargs)
+
+    @retry(
+        stop=stop_after_attempt(2),
+        wait=wait_exponential(multiplier=1, min=1, max=10),
+        reraise=True,
+    )
+    async def _create_sandbox(self):
+        metadata = {
+            "environment_name": self.environment_name,
+            "session_id": self.session_id,
+        }
+        experiment_id = os.environ.get("ARE_CONTROLLER_EXPERIMENT_ID")
+        if experiment_id:
+            metadata["are_experiment_id"] = experiment_id
+        self._sandbox = await AsyncSandbox.create(
+            template=self._template_name,
+            metadata=metadata,
+            envs=self._startup_env(),
+            timeout=86_400,
+            allow_internet_access=(
+                self.network_policy.network_mode != NetworkMode.NO_NETWORK
+            ),
+            network=self._sandbox_create_network_options(),
+        )
 
     async def _create_template(self):
         """Build once because Alibaba templates cannot be rebuilt after failure."""

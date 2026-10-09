@@ -137,7 +137,7 @@ For all five, the task metadata, instruction, Dockerfile, solution, verifier scr
 - Cost limits remain pre-request soft limits and can overshoot by one request.
 - Segment wall limits apply to rollout execution; pristine regrade time is measured afterward, so the aggregate wall budget can overshoot by verification time.
 - Aggregate input/output token budgets are checked at segment boundaries, but are not enforced inside an in-flight Agent segment and can overshoot by one segment.
-- Controller actions are sequential; concurrent branch scheduling is not implemented.
+- Bounded concurrent scheduling is implemented and accepted at concurrency 2; see `parallel-controller-acceptance.md`. Larger concurrency levels have not been validated.
 - Full host-crash scheduler resume and root-level matched budget controls remain future work.
 - Four or more heterogeneous tasks need Phase A checkpoints plus at least three randomized continuations per checkpoint-budget cell before a pilot algorithm comparison; five is preferable for probability fitting.
 

@@ -1,0 +1,59 @@
+{
+  "experiment_id": "controller-parallel-acceptance-001",
+  "swebench_root": "~/Projects/SWE-bench_Pro-os",
+  "output_dir": "../datasets/controller-parallel-acceptance-001",
+  "model": "deepseek/deepseek-flash",
+  "sandbox_provider": "alibaba-e2b",
+  "sampling": {
+    "temperature": 0.7,
+    "max_tokens": 8192
+  },
+  "strategy": "fixed",
+  "fixed_plan": [
+    {"candidate_id": "element-step-0003", "action": "branch"},
+    {"candidate_id": "flipt-step-0003", "action": "branch"}
+  ],
+  "total_budget": {
+    "model_calls": 4,
+    "cost_usd": 0.03,
+    "wall_seconds": 2400,
+    "input_tokens": 500000,
+    "output_tokens": 32768,
+    "max_output_tokens_per_call": 8192
+  },
+  "action_budget": {
+    "model_calls": 2,
+    "cost_usd": 0.015,
+    "wall_seconds": 1200,
+    "input_tokens": 250000,
+    "output_tokens": 16384,
+    "max_output_tokens_per_call": 8192
+  },
+  "max_action_cost_usd": 0.035,
+  "max_actions": 2,
+  "max_concurrent_rollouts": 2,
+  "max_action_retries": 1,
+  "max_branches_per_candidate": 1,
+  "max_continuations_per_candidate": 0,
+  "evidence_sources": [
+    {"path": "../datasets/prefix-values-sampling-002", "role": "formal_continuation"},
+    {"path": "../datasets/prefix-values-sampling-003", "role": "formal_continuation"},
+    {"path": "../datasets/prefix-values-sampling-004/budget-20", "role": "formal_continuation"}
+  ],
+  "candidates": [
+    {
+      "candidate_id": "element-step-0003",
+      "task_id": "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+      "checkpoint_id": "step-0003",
+      "expected_step": 3,
+      "checkpoint_path": "../runs/prefix-values-sampling-002/checkpoints/instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan/step-0003"
+    },
+    {
+      "candidate_id": "flipt-step-0003",
+      "task_id": "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+      "checkpoint_id": "step-0003",
+      "expected_step": 3,
+      "checkpoint_path": "../runs/prefix-values-sampling-002/checkpoints/instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1/step-0003"
+    }
+  ]
+}

@@ -53,12 +53,13 @@ class ControllerContext:
     action_budget: RemainingBudget
     completed_actions: int
     max_actions: int
+    in_flight_actions: int = 0
     allowed_actions: tuple[ControllerAction, ...] = ("continue", "branch", "stop")
     verified_rewards: tuple[float, ...] = ()
 
 
 def _budget_stop_reason(context: ControllerContext) -> str | None:
-    if context.completed_actions >= context.max_actions:
+    if context.completed_actions + context.in_flight_actions >= context.max_actions:
         return "maximum action count reached"
     if (
         context.action_budget.model_calls > context.remaining_budget.model_calls
@@ -70,6 +71,18 @@ def _budget_stop_reason(context: ControllerContext) -> str | None:
         return "aggregate input-token budget is exhausted"
     if context.remaining_budget.output_tokens is not None and context.remaining_budget.output_tokens <= 0:
         return "aggregate output-token budget is exhausted"
+    if (
+        context.action_budget.input_tokens is not None
+        and context.remaining_budget.input_tokens is not None
+        and context.action_budget.input_tokens > context.remaining_budget.input_tokens
+    ):
+        return "remaining aggregate input-token budget cannot fund another segment"
+    if (
+        context.action_budget.output_tokens is not None
+        and context.remaining_budget.output_tokens is not None
+        and context.action_budget.output_tokens > context.remaining_budget.output_tokens
+    ):
+        return "remaining aggregate output-token budget cannot fund another segment"
     return None
 
 
@@ -85,6 +98,7 @@ def _stop(reason: str, context: ControllerContext) -> ControllerDecision:
         estimate=None,
         inputs={
             "completed_actions": context.completed_actions,
+            "in_flight_actions": context.in_flight_actions,
             "remaining_budget": asdict(context.remaining_budget),
         },
     )
@@ -135,7 +149,10 @@ class FixedAllocationController:
             None,
         )
         if candidate is None:
-            raise ValueError(f"Candidate cannot {action}: {candidate_id}")
+            return _stop(
+                f"fixed plan action is unavailable: {action} for {candidate_id}",
+                context,
+            )
         self.position += 1
         return ControllerDecision(
             action=action,  # type: ignore[arg-type]

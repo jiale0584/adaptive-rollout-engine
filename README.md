@@ -19,7 +19,7 @@ Implemented:
 5. Counterfactual Prefix Value Dataset collection and checkpoint-level value aggregation.
 6. Prefix-only feature extraction, constant/logistic/LLM-critic estimators, and grouped evaluation.
 7. Alibaba Agent Sandbox integration through Harbor, including remote ACR image preparation and a real checkpoint/branch/regrade canary.
-8. Executable Fixed/Adaptive Budget-Aware Controller with smoothed empirical value estimates, online BRANCH/CONTINUE/STOP decisions, and observed budget accounting.
+8. Executable Fixed/Adaptive Budget-Aware Controller with smoothed empirical value estimates, online BRANCH/CONTINUE/STOP decisions, bounded parallel execution, and reserved plus observed budget accounting.
 
 The prior local Ansible baseline and two fixed branches each received rollout and pristine-regrade reward `1.0`. These are local experiment results, not a broad benchmark claim. Raw runs are intentionally excluded from Git because they contain large trajectories, sandbox artifacts, and local paths.
 
@@ -194,7 +194,7 @@ set -a; source ~/secrets.env; set +a
 uv run are-run-controller --config configs/controller-acceptance-001.json
 ```
 
-The controller persists its selected action before launching Harbor, executes one bounded suffix segment through `run_checkpoint_continuation`, waits for pristine regrade, updates calls/tokens/model cost/wall budget, and then makes the next decision. `BRANCH` restores the configured checkpoint independently; `CONTINUE` is legal only from the final checkpoint actually produced by a completed segment; `STOP` launches nothing. Fixed and Adaptive configurations use the same runtime and accounting output schema.
+The controller persists each selected action before launching Harbor and runs up to `max_concurrent_rollouts` independent suffixes (default `1`). Calls, cost, wall time, and configured token envelopes are reserved before submission and settled against actual usage after pristine regrade. `BRANCH` restores the configured checkpoint independently; `CONTINUE` is legal only from the final checkpoint actually produced by a completed segment; an in-flight dependency is awaited instead of speculating on future state. Fixed and Adaptive configurations use the same worker pool, verifier, retry, cleanup, and accounting path. See `docs/parallel-controller-acceptance.md` for the two-way Alibaba acceptance.
 
 ### Dataset Files
 

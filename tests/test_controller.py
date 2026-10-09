@@ -85,6 +85,14 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(decision.action, "stop")
         self.assertIn("aggregate budget", decision.reason)
 
+    def test_fixed_stops_when_planned_dependency_is_unavailable(self) -> None:
+        controller = FixedAllocationController(
+            [{"candidate_id": "candidate", "action": "continue"}]
+        )
+        decision = controller.decide(context(candidate()))
+        self.assertEqual(decision.action, "stop")
+        self.assertIn("unavailable", decision.reason)
+
     def test_success_stops_after_successful_candidate_has_no_options(self) -> None:
         value = ControllerContext(
             candidates=(candidate(),),
