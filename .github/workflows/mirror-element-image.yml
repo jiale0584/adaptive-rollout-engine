@@ -105,7 +105,7 @@ jobs:
               if ! command -v uv >/dev/null 2>&1; then \
                 if command -v curl >/dev/null 2>&1; then curl -LsSf https://astral.sh/uv/install.sh | sh; \
                 elif command -v wget >/dev/null 2>&1; then wget -qO- https://astral.sh/uv/install.sh | sh; \
-                else python3 -c 'import urllib.request; urllib.request.urlretrieve("https://astral.sh/uv/install.sh", "/tmp/uv-install.sh")' && sh /tmp/uv-install.sh; fi; \
+                else python3 -c 'import urllib.request; r=urllib.request.Request("https://astral.sh/uv/install.sh", headers={"User-Agent":"curl/8"}); open("/tmp/uv-install.sh","wb").write(urllib.request.urlopen(r).read())' && sh /tmp/uv-install.sh; fi; \
               fi; \
               export PATH=/root/.local/bin:$PATH; \
               uv tool install --python 3.12 "mini-swe-agent==${AGENT_VERSION}" --with litellm --with orjson --with fastapi; \
