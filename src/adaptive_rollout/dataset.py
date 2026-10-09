@@ -666,6 +666,9 @@ def collect_dataset(
                         "termination_reason": termination,
                         "budget_truncated": budget_truncated,
                         "budget_exceeded": budget_exceeded,
+                        "first_effective_modification": summary.get(
+                            "first_effective_modification"
+                        ),
                         "patch_sha256": summary.get("patch_sha256"),
                         "run_record_path": str(branch_record_path),
                         "harbor_job": summary.get("harbor_job"),

@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from adaptive_rollout.runner import (
     ContinuationFailure,
+    _first_effective_modification,
     _validate_regrade_replay,
     plan_checkpoint_preparation,
     run_checkpoint_continuation,
@@ -15,6 +16,25 @@ from adaptive_rollout.runner import (
 
 
 class ContinuationRecoveryTest(unittest.TestCase):
+    def test_finds_first_effective_modification_after_prefix(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            checkpoints = Path(temporary) / "trial" / "agent" / "checkpoints"
+            for step, status in ((7, ""), (8, ""), (9, " M src/app.py\n")):
+                checkpoint = checkpoints / f"step-{step:04d}"
+                checkpoint.mkdir(parents=True)
+                (checkpoint / "git_status.txt").write_text(status)
+                (checkpoint / "staged.patch").write_text("")
+                (checkpoint / "unstaged.patch").write_text("")
+
+            self.assertEqual(
+                _first_effective_modification(Path(temporary), 7),
+                {
+                    "absolute_api_call": 9,
+                    "suffix_api_call": 2,
+                    "git_status": ["M src/app.py"],
+                },
+            )
+
     def test_accepts_empty_patch_regrade(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             trial = Path(temporary) / "trial"

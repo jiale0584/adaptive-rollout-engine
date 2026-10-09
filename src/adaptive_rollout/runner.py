@@ -138,6 +138,34 @@ def _find_phase_result(job_dir: Path) -> dict:
     return json.loads(candidates[0].read_text(encoding="utf-8"))
 
 
+def _first_effective_modification(job_dir: Path, pre_calls: int) -> dict[str, Any] | None:
+    checkpoints = list(job_dir.glob("*/agent/checkpoints/step-*"))
+    for checkpoint in sorted(checkpoints, key=lambda path: path.name):
+        try:
+            absolute_call = int(checkpoint.name.removeprefix("step-"))
+        except ValueError:
+            continue
+        if absolute_call <= pre_calls:
+            continue
+        status_path = checkpoint / "git_status.txt"
+        status = (
+            status_path.read_text(encoding="utf-8", errors="replace").strip()
+            if status_path.exists()
+            else ""
+        )
+        staged = checkpoint / "staged.patch"
+        unstaged = checkpoint / "unstaged.patch"
+        if status or (staged.exists() and staged.stat().st_size) or (
+            unstaged.exists() and unstaged.stat().st_size
+        ):
+            return {
+                "absolute_api_call": absolute_call,
+                "suffix_api_call": absolute_call - pre_calls,
+                "git_status": status.splitlines(),
+            }
+    return None
+
+
 def _validate_regrade_replay(job_dir: Path) -> float:
     candidates = list(job_dir.glob("*/agent/replay.json"))
     if len(candidates) != 1:
@@ -555,6 +583,9 @@ def run_checkpoint_continuation(
         "incremental_calls": final_calls - pre_calls,
         "final_cost": final_cost,
         "incremental_cost": final_cost - pre_cost,
+        "first_effective_modification": _first_effective_modification(
+            branch_job_dir, pre_calls
+        ),
         "rollout_reward": branch_record["result"]["rollout_reward"],
         "regrade_reward": branch_record["result"]["regrade_reward"],
         "resolved": branch_record["result"]["resolved"],
