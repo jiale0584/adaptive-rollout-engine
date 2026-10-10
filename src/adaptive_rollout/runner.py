@@ -470,13 +470,24 @@ def prepare_checkpoints(
         for step in plan["checkpoint_steps"]:
             _find_checkpoint(checkpoint_job_dir, step)
 
-    checkpoint_root.mkdir(parents=True, exist_ok=True)
-    prepared = []
+    persisted_checkpoints = []
     for step in plan["checkpoint_steps"]:
         persisted = _find_checkpoint(checkpoint_job_dir, step)
         manifest, _ = load_checkpoint(persisted)
         if manifest.get("task_id") != task_id or int(manifest.get("step", -1)) != step:
             raise RuntimeError(f"Checkpoint identity mismatch at step {step}")
+        persisted_checkpoints.append((step, persisted, manifest))
+
+    if checkpoint_root.exists() and not (checkpoint_root / "preparation.json").exists():
+        archive = checkpoint_root.with_name(
+            f"{checkpoint_root.name}.incomplete-{hashlib.sha256(job_name.encode()).hexdigest()[:10]}"
+        )
+        if archive.exists():
+            raise RuntimeError(f"Incomplete checkpoint archive already exists: {archive}")
+        checkpoint_root.replace(archive)
+    checkpoint_root.mkdir(parents=True, exist_ok=True)
+    prepared = []
+    for step, persisted, manifest in persisted_checkpoints:
         destination = checkpoint_root / f"step-{step:04d}"
         if destination.exists():
             existing, _ = load_checkpoint(destination)

@@ -366,6 +366,13 @@ def prepare_all_checkpoints(
             )
         except Exception as error:
             with lock:
+                entry.setdefault("failures", []).append(
+                    {
+                        "attempt": attempt,
+                        "error_type": type(error).__name__,
+                        "error": str(error),
+                    }
+                )
                 entry.update(
                     status="failed",
                     error_type=type(error).__name__,

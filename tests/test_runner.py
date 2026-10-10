@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,12 +14,64 @@ from adaptive_rollout.runner import (
     _validate_regrade_replay,
     extract_root_prefix_checkpoints,
     plan_checkpoint_preparation,
+    prepare_checkpoints,
     run_checkpoint_continuation,
     run_root_rollout,
 )
 
 
 class ContinuationRecoveryTest(unittest.TestCase):
+    def test_missing_source_checkpoint_does_not_partially_materialize(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            task_id = "task"
+            (root / "v2" / "tasks" / task_id).mkdir(parents=True)
+            job = root / "jobs" / "checkpoint-job"
+            source = job / "trial" / "agent" / "checkpoints"
+            for step in (3, 7):
+                checkpoint = source / f"step-{step:04d}"
+                checkpoint.mkdir(parents=True)
+                files = {
+                    "agent_state.json": b"{}",
+                    "staged.patch": b"",
+                    "unstaged.patch": b"",
+                    "untracked.tar.gz": b"fixture",
+                    "git_status.txt": b"",
+                }
+                for name, content in files.items():
+                    (checkpoint / name).write_bytes(content)
+                (checkpoint / "manifest.json").write_text(
+                    json.dumps(
+                        {
+                            "checkpoint_version": 1,
+                            "task_id": task_id,
+                            "run_id": "run",
+                            "step": step,
+                            "repo": {"base_commit": "abc", "untracked_files": []},
+                            "agent": {"api_calls": step, "cost_usd": 0.001},
+                            "files": {
+                                name: hashlib.sha256(content).hexdigest()
+                                for name, content in files.items()
+                            },
+                        }
+                    )
+                )
+            output = root / "output"
+            with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "fixture"}), patch(
+                "adaptive_rollout.runner.validate_sandbox_provider"
+            ), patch("adaptive_rollout.runner._run_harbor", return_value=job):
+                with self.assertRaisesRegex(RuntimeError, "step-0012"):
+                    prepare_checkpoints(
+                        task_id=task_id,
+                        checkpoint_steps=[3, 7, 12],
+                        model="fixture",
+                        job_name="fixture",
+                        swebench_root=root,
+                        out_root=output,
+                        sampling_config={},
+                    )
+            self.assertFalse((output / task_id).exists())
+
     def test_extracts_only_valid_internal_root_prefixes(self) -> None:
         import hashlib
 
