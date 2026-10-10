@@ -60,7 +60,10 @@ class MultisuiteTest(unittest.TestCase):
                         for task in range(3)
                     ],
                     "output_dir": str(suite_root / "results" / local_id),
-                    "total_budget": BUDGET,
+                    "total_budget": {
+                        **BUDGET,
+                        "max_output_tokens_per_call": 8192,
+                    },
                 }
                 config_path = suite_root / "configs" / f"{local_id}.json"
                 config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -156,6 +159,21 @@ class MultisuiteTest(unittest.TestCase):
         self.assertEqual(validate.call_count, 36)
         self.assertEqual(len(list((state / "suites").glob("*/execution_ledger.json"))), 9)
         self.assertFalse(list(state.rglob("*.tmp")))
+
+    def test_rejects_hard_budget_mismatch(self) -> None:
+        path = self.coordinator()
+        loaded = load_coordinator(path)
+        manifest_path = Path(loaded["suites"][0]["manifest_path"])
+        manifest = json.loads(manifest_path.read_text())
+        config_path = Path(manifest["units"][0]["config_path"])
+        config = json.loads(config_path.read_text())
+        config["total_budget"]["model_calls"] += 1
+        config_path.write_text(json.dumps(config))
+        manifest["units"][0]["config_sha256"] = canonical_hash(config)
+        manifest_path.write_text(json.dumps(manifest))
+
+        with self.assertRaisesRegex(ValueError, "Unit budget does not match"):
+            load_coordinator(path)
 
     def test_invalid_existing_output_is_not_skipped_or_executed(self) -> None:
         path = self.coordinator()

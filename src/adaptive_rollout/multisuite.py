@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from adaptive_rollout.comparison_suite import (
+    GLOBAL_BUDGET,
     HARD_BUDGET_KEYS,
     REVISED_SUITE_SCHEMA_VERSION,
     SUITE_SCHEMA_VERSION,
@@ -126,8 +127,14 @@ def load_coordinator(coordinator_path: Path) -> dict[str, Any]:
                 == manifest.get("checkpoint_inventory_sha256"),
                 f"Checkpoint identity mismatch: {global_id}",
             )
+            budget_keys = (
+                HARD_BUDGET_KEYS
+                if manifest["schema_version"] == REVISED_SUITE_SCHEMA_VERSION
+                else GLOBAL_BUDGET
+            )
             _require(
-                unit.get("unit_budget") == config.get("total_budget"),
+                unit.get("unit_budget")
+                == {key: config["total_budget"][key] for key in budget_keys},
                 f"Unit budget does not match its controller config: {global_id}",
             )
             output_path = Path(unit["output_dir"]).expanduser().resolve()
