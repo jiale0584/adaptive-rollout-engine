@@ -26,7 +26,7 @@ jobs:
     env:
       SOURCE_IMAGE: ghcr.io/scaleapi/swe-bench_pro-v2:${{ matrix.task_id }}
       AGENT_VERSION: 2.4.6
-      AGENT_BUILD_REVISION: 4
+      AGENT_BUILD_REVISION: 5
       ACR_REGISTRY: ${{ secrets.ACR_REGISTRY }}
       ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
       ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
@@ -122,9 +122,12 @@ jobs:
           RUN set -euo pipefail; \
               export PATH=/root/.local/bin:$PATH; \
               rm -rf /root/.cache/uv /root/.local/share/uv/tools/mini-swe-agent /root/.local/bin/mini-swe-agent; \
+              apk add --no-cache build-base cargo; \
               uv tool install --no-cache --python 3.12 "mini-swe-agent==${AGENT_VERSION}" --with litellm --with orjson --with fastapi --with 'pydantic==2.10.6' --with 'pydantic-core==2.27.2'; \
+              uv pip install --no-cache --reinstall --no-binary pydantic-core --python /root/.local/share/uv/tools/mini-swe-agent/bin/python 'pydantic-core==2.27.2'; \
               mini-swe-agent --help >/dev/null; \
-              /root/.local/share/uv/tools/mini-swe-agent/bin/python -c 'from minisweagent.agents.interactive import InteractiveAgent'
+              /root/.local/share/uv/tools/mini-swe-agent/bin/python -c 'from minisweagent.agents.interactive import InteractiveAgent'; \
+              apk del build-base cargo
           ENV PATH="/root/.local/bin:${PATH}"
           EOF
           image="$ACR_REGISTRY/swe-bench_pro-v2:$TARGET_TAG"
