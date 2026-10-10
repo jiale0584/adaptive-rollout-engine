@@ -1,0 +1,46 @@
+{
+  "schema_version": "are-expanded-comparison-v0.7.1",
+  "status": "frozen_infrastructure_exclusion",
+  "frozen_at": "2026-10-10",
+  "deadline": "2026-10-12",
+  "parent_protocol": "expanded-comparison-trace-v0.7.json",
+  "parent_protocol_sha256": "158982bd4727de37a8c18957569ac16707ce4e1302c85950f178b87f3a2a4d55",
+  "infrastructure_exclusion": {
+    "decision": "permanent exclusion without replacement",
+    "decision_source": "explicit user instruction",
+    "task_ids": [
+      "instance_protonmail__webclients-e7f3f20c8ad86089967498632ace73c1157a9d51",
+      "instance_protonmail__webclients-c5a2089ca2bfe9aa1d85a664b8ad87ef843a1c9c"
+    ],
+    "original_ordered_task_ids_sha256": "822ebd27d7e1663d5e1715f73a7a188717e24bf0e04a5527261c716d98e85cff",
+    "excluded_checkpoint_units": 6,
+    "reason": "ProtonMail Alpine images could not load pydantic_core required by the rollout agent",
+    "evidence": {
+      "checkpoint_ledger": "../datasets/expanded-checkpoints-trace-v0.7/preparation_ledger.json",
+      "failed_image_runs": [38041260393, 38042791208, 38043874035],
+      "cancelled_image_run": 38045118372
+    },
+    "replacement_tasks": []
+  },
+  "execution": {
+    "new_suite_count": 9,
+    "new_configuration_count": 135,
+    "new_independent_tasks": 25,
+    "new_task_strategy_seed_observations": 375,
+    "new_rollout_actions": 2250,
+    "combined_independent_tasks": 28,
+    "combined_task_strategy_seed_observations": 420,
+    "combined_rollout_actions": 2520,
+    "max_active_configs": 30,
+    "max_concurrent_rollouts_per_config": 2,
+    "configured_rollout_ceiling": 60
+  },
+  "budget_projection": {
+    "new_formal_hard_limits": {"model_calls": 27000, "cost_usd": 67.5, "wall_seconds": 4050000, "input_tokens": 2625000000, "output_tokens": 262500000},
+    "checkpoint_preparation_hard_limits": {"model_calls": 900, "cost_usd": 2.25, "wall_seconds": 135000},
+    "historical_v0_6_actual_model_cost_usd": 2.497627113,
+    "historical_v0_6_paid_model_cost_usd": 2.499349803,
+    "paid_model_cost_upper_bound_including_new_preparation_usd": 72.249349803,
+    "sandbox_cost": "record metered CNY estimate and invoice data separately; unavailable before execution"
+  }
+}

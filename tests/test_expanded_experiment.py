@@ -22,7 +22,16 @@ SHARED = {
     "sampling": {"temperature": 0.7, "max_tokens": 8192},
     "sandbox_provider": "fixture-provider",
     "checkpoint_steps": [3, 7, 12],
+    "max_actions": 18,
     "max_concurrent_rollouts": 2,
+    "total_budget": {
+        "model_calls": 216,
+        "cost_usd": 0.54,
+        "wall_seconds": 32400,
+        "input_tokens": 21000000,
+        "output_tokens": 2100000,
+        "max_output_tokens_per_call": 8192,
+    },
     "root_action_budget": {"model_calls": 12, "cost_usd": 0.03, "wall_seconds": 1800},
 }
 STRATEGIES = {
@@ -104,6 +113,99 @@ class ExpandedExperimentTest(unittest.TestCase):
         self.assertEqual(first["shared"], second["shared"])
         self.assertEqual(first["strategies"], self.master_value["strategies"])
         self.assertNotEqual(first["evaluation_task_ids"], second["evaluation_task_ids"])
+
+    def test_amendment_excludes_two_tasks_and_scales_only_suite_totals(self) -> None:
+        parent_sha = __import__("hashlib").sha256(self.master.read_bytes()).hexdigest()
+        amendment = self.root / "amendment.json"
+        amendment.write_text(
+            json.dumps(
+                {
+                    "schema_version": "are-expanded-comparison-v0.7.1",
+                    "parent_protocol": self.master.name,
+                    "parent_protocol_sha256": parent_sha,
+                    "infrastructure_exclusion": {
+                        "task_ids": ["task-0-2", "task-4-2"],
+                        "replacement_tasks": [],
+                    },
+                }
+            )
+        )
+        loaded = load_master(amendment)
+        self.assertEqual(len(loaded["task_ids"]), 25)
+        protocols = write_suite_protocols(amendment, self.root / "amended-protocols")
+        reduced = json.loads(protocols["suite-0"].read_text())
+        unchanged = json.loads(protocols["suite-1"].read_text())
+        self.assertEqual(reduced["schema_version"], "are-algorithm-comparison-suite-v0.7.1")
+        self.assertEqual(len(reduced["evaluation_task_ids"]), 2)
+        self.assertEqual(reduced["shared"]["max_actions"], 12)
+        self.assertEqual(reduced["shared"]["total_budget"]["model_calls"], 144)
+        self.assertEqual(reduced["shared"]["total_budget"]["cost_usd"], 0.36)
+        self.assertEqual(
+            reduced["shared"]["total_budget"]["max_output_tokens_per_call"],
+            8192,
+        )
+        self.assertEqual(unchanged["shared"], SHARED)
+
+    def test_amendment_migrates_ledger_without_rerunning_completed_jobs(self) -> None:
+        checkpoint_root = self.root / "migration-checkpoints"
+
+        def prepare(**kwargs):
+            task_root = kwargs["out_root"] / kwargs["task_id"]
+            rows = []
+            for step in kwargs["checkpoint_steps"]:
+                path = task_root / f"step-{step:04d}"
+                path.mkdir(parents=True)
+                rows.append({"step": step, "path": str(path)})
+            path = task_root / "preparation.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "status": "completed",
+                        "task_id": kwargs["task_id"],
+                        "model": kwargs["model"],
+                        "sampling_config": kwargs["sampling_config"],
+                        "checkpoint_steps": kwargs["checkpoint_steps"],
+                        "sandbox_provider": kwargs["sandbox_provider"],
+                        "checkpoints": rows,
+                    }
+                )
+            )
+            return path
+
+        with patch(
+            "adaptive_rollout.expanded_experiment.prepare_checkpoints",
+            side_effect=prepare,
+        ) as mocked:
+            prepare_all_checkpoints(self.master, self.swebench, checkpoint_root)
+            initial_calls = mocked.call_count
+            parent_sha = __import__("hashlib").sha256(self.master.read_bytes()).hexdigest()
+            amendment = self.root / "migration-amendment.json"
+            amendment.write_text(
+                json.dumps(
+                    {
+                        "schema_version": "are-expanded-comparison-v0.7.1",
+                        "parent_protocol": self.master.name,
+                        "parent_protocol_sha256": parent_sha,
+                        "infrastructure_exclusion": {
+                            "task_ids": ["task-0-2", "task-4-2"]
+                        },
+                    }
+                )
+            )
+            ledger_path = prepare_all_checkpoints(
+                amendment,
+                self.swebench,
+                checkpoint_root,
+                max_attempts=3,
+            )
+        ledger = json.loads(ledger_path.read_text())
+        self.assertEqual(mocked.call_count, initial_calls)
+        self.assertEqual(len(ledger["jobs"]), 75)
+        self.assertEqual(len(ledger["excluded_jobs"]), 6)
+        self.assertEqual(ledger["max_attempts"], 3)
+        self.assertEqual(
+            ledger["events"][-1]["kind"], "versioned_infrastructure_exclusion"
+        )
 
     def test_checkpoint_preparation_is_bounded_retried_atomic_and_resumable(self) -> None:
         checkpoint_root = self.root / "checkpoints"

@@ -15,7 +15,9 @@ from adaptive_rollout.task_preparation import admit_completed_smoke_results
 
 
 MASTER_SCHEMA_VERSION = "are-expanded-comparison-v0.7"
+AMENDED_MASTER_SCHEMA_VERSION = "are-expanded-comparison-v0.7.1"
 PROTOCOL_SCHEMA_VERSION = "are-algorithm-comparison-suite-v0.7"
+AMENDED_PROTOCOL_SCHEMA_VERSION = "are-algorithm-comparison-suite-v0.7.1"
 COORDINATOR_SCHEMA_VERSION = "are-multisuite-coordinator-v0.7"
 ENVIRONMENT_SCHEMA_VERSION = "are-expanded-environment-preparation-v0.7"
 LEDGER_SCHEMA_VERSION = "are-expanded-checkpoint-preparation-v0.7"
@@ -77,8 +79,43 @@ def load_master(master_path: Path) -> dict[str, Any]:
     """Load and validate the frozen nine-suite expanded experiment."""
     master_path = master_path.expanduser().resolve()
     raw = json.loads(master_path.read_text(encoding="utf-8"))
+    amendment = raw.get("schema_version") == AMENDED_MASTER_SCHEMA_VERSION
+    if amendment:
+        parent_path = (master_path.parent / raw["parent_protocol"]).resolve()
+        parent_bytes = parent_path.read_bytes()
+        _require(
+            hashlib.sha256(parent_bytes).hexdigest() == raw.get("parent_protocol_sha256"),
+            "Amended comparison parent hash mismatch",
+        )
+        parent = json.loads(parent_bytes)
+        _require(
+            parent.get("schema_version") == MASTER_SCHEMA_VERSION,
+            "Amended comparison must reference a v0.7 parent",
+        )
+        exclusion = raw.get("infrastructure_exclusion") or {}
+        excluded_tasks = [str(task) for task in exclusion.get("task_ids") or []]
+        _require(
+            len(excluded_tasks) == 2 and len(set(excluded_tasks)) == 2,
+            "v0.7.1 must exclude exactly two unique infrastructure-failed tasks",
+        )
+        raw = {
+            **parent,
+            **raw,
+            "suites": [
+                {
+                    **suite,
+                    "evaluation_task_ids": [
+                        task
+                        for task in suite["evaluation_task_ids"]
+                        if task not in excluded_tasks
+                    ],
+                }
+                for suite in parent["suites"]
+            ],
+        }
     _require(
-        raw.get("schema_version") == MASTER_SCHEMA_VERSION,
+        raw.get("schema_version")
+        in {MASTER_SCHEMA_VERSION, AMENDED_MASTER_SCHEMA_VERSION},
         "Unsupported expanded comparison schema",
     )
     suites = raw.get("suites") or []
@@ -91,15 +128,16 @@ def load_master(master_path: Path) -> dict[str, Any]:
     normalized_suites = []
     for suite in suites:
         tasks = _suite_tasks(suite)
-        _require(
-            len(tasks) == 3 and len(set(tasks)) == 3,
-            f"Suite {suite['suite_id']} must contain exactly three unique tasks",
-        )
+        expected_sizes = {2, 3} if amendment else {3}
+        _require(len(tasks) in expected_sizes and len(set(tasks)) == len(tasks),
+                 f"Suite {suite['suite_id']} has an invalid task count")
         all_tasks.extend(tasks)
         normalized_suites.append({**suite, "evaluation_task_ids": tasks})
+    expected_task_count = 25 if amendment else 27
     _require(
-        len(all_tasks) == 27 and len(set(all_tasks)) == 27,
-        "Expanded comparison must contain exactly 27 globally unique tasks",
+        len(all_tasks) == expected_task_count
+        and len(set(all_tasks)) == len(all_tasks),
+        f"Expanded comparison must contain exactly {expected_task_count} globally unique tasks",
     )
 
     development = [str(task) for task in raw.get("development_task_ids") or []]
@@ -181,8 +219,28 @@ def write_suite_protocols(master_path: Path, output_dir: Path) -> dict[str, Path
         ],
     }
     for suite in raw["suites"]:
+        task_count = len(suite["evaluation_task_ids"])
+        shared = json.loads(json.dumps(raw["shared"]))
+        if task_count != 3:
+            shared["max_actions"] = 6 * task_count
+            shared["total_budget"] = {
+                key: (
+                    value
+                    if key == "max_output_tokens_per_call"
+                    else (
+                        value * task_count // 3
+                        if isinstance(value, int)
+                        else round(value * task_count / 3, 12)
+                    )
+                )
+                for key, value in shared["total_budget"].items()
+            }
         protocol = {
-            "schema_version": PROTOCOL_SCHEMA_VERSION,
+            "schema_version": (
+                AMENDED_PROTOCOL_SCHEMA_VERSION
+                if raw["schema_version"] == AMENDED_MASTER_SCHEMA_VERSION
+                else PROTOCOL_SCHEMA_VERSION
+            ),
             "status": "frozen_pre_reward",
             "master_protocol_path": str(loaded["path"]),
             "master_protocol_sha256": loaded["sha256"],
@@ -191,12 +249,14 @@ def write_suite_protocols(master_path: Path, output_dir: Path) -> dict[str, Path
             "evaluation_task_ids": suite["evaluation_task_ids"],
             "replicate_seeds": raw["replicate_seeds"],
             "formal_unit_count": 15,
-            "shared": raw["shared"],
+            "shared": shared,
             "two_stage": raw["two_stage"],
             "strategies": raw["strategies"],
             "adaptive_estimator": estimator,
             **{field: raw[field] for field in optional_fields if field in raw},
         }
+        if "infrastructure_exclusion" in raw:
+            protocol["infrastructure_exclusion"] = raw["infrastructure_exclusion"]
         path = output_dir / f"{suite['suite_id']}.json"
         _write_json(path, protocol)
         paths[str(suite["suite_id"])] = path
@@ -282,11 +342,41 @@ def prepare_all_checkpoints(
     if ledger_path.exists():
         ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
         _require(ledger.get("schema_version") == LEDGER_SCHEMA_VERSION, "Unsupported preparation ledger")
-        _require(ledger.get("master_sha256") == loaded["sha256"], "Preparation ledger belongs to another master")
+        if ledger.get("master_sha256") != loaded["sha256"]:
+            exclusion = raw.get("infrastructure_exclusion") or {}
+            _require(
+                ledger.get("master_sha256") == raw.get("parent_protocol_sha256"),
+                "Preparation ledger belongs to another master",
+            )
+            excluded_ids = set(exclusion.get("task_ids") or [])
+            removed = {
+                job_id: entry
+                for job_id, entry in ledger["jobs"].items()
+                if entry.get("task_id") in excluded_ids
+            }
+            _require(len(removed) == 6, "Expected six excluded checkpoint units")
+            ledger["excluded_jobs"] = removed
+            ledger["jobs"] = {
+                job_id: entry
+                for job_id, entry in ledger["jobs"].items()
+                if job_id not in removed
+            }
+            ledger["parent_master_path"] = ledger["master_path"]
+            ledger["parent_master_sha256"] = ledger["master_sha256"]
+            ledger["master_path"] = str(loaded["path"])
+            ledger["master_sha256"] = loaded["sha256"]
+            ledger.setdefault("events", []).append(
+                {
+                    "kind": "versioned_infrastructure_exclusion",
+                    "excluded_task_ids": sorted(excluded_ids),
+                    "excluded_job_count": len(removed),
+                }
+            )
         _require(
-            ledger.get("max_attempts") == max_attempts,
-            "Preparation ledger max_attempts mismatch",
+            max_attempts >= int(ledger.get("max_attempts", 0)),
+            "Preparation ledger max_attempts cannot decrease",
         )
+        ledger["max_attempts"] = max_attempts
         _require(set(ledger.get("jobs") or {}) == set(jobs), "Preparation ledger job set mismatch")
         for job_id, expected in jobs.items():
             entry = ledger["jobs"][job_id]
@@ -451,9 +541,9 @@ def materialize_expanded_experiment(
     ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
     _require(ledger.get("master_sha256") == loaded["sha256"], "Preparation ledger belongs to another master")
     _require(
-        len(ledger.get("jobs") or {}) == 81
+        len(ledger.get("jobs") or {}) == len(loaded["task_ids"]) * 3
         and all(row.get("status") == "completed" for row in ledger["jobs"].values()),
-        "All 81 checkpoint preparations must complete before materialization",
+        "All included checkpoint preparations must complete before materialization",
     )
     shared = loaded["raw"]["shared"]
     for row in ledger["jobs"].values():

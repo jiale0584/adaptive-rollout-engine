@@ -71,6 +71,7 @@ def validate_inputs(protocol_path: Path, checkpoint_root: Path) -> dict[str, Any
             "are-algorithm-comparison-suite-v0.5",
             "are-algorithm-comparison-suite-v0.6",
             "are-algorithm-comparison-suite-v0.7",
+            "are-algorithm-comparison-suite-v0.7.1",
         },
         "Unsupported comparison protocol schema",
     )
@@ -78,16 +79,18 @@ def validate_inputs(protocol_path: Path, checkpoint_root: Path) -> dict[str, Any
     tasks = protocol.get("evaluation_task_ids")
     steps = (protocol.get("shared") or {}).get("checkpoint_steps")
     _require(len(seeds or []) == 3 and len(set(seeds)) == 3, "Protocol must define exactly three unique seeds")
-    _require(len(tasks or []) == 3 and len(set(tasks)) == 3, "Protocol must define exactly three unique evaluation tasks")
+    expected_task_counts = {2, 3} if protocol.get("schema_version") == "are-algorithm-comparison-suite-v0.7.1" else {3}
+    _require(len(tasks or []) in expected_task_counts and len(set(tasks)) == len(tasks), "Protocol has an invalid evaluation task count")
     _require(steps == [3, 7, 12], "Protocol checkpoint_steps must be [3, 7, 12]")
     _require(list(protocol.get("strategies") or {}) == list(STRATEGIES), "Protocol must define the five frozen strategies in order")
     _require(protocol.get("formal_unit_count") == 15, "Protocol formal_unit_count must be 15")
 
     shared = protocol["shared"]
-    _require(shared.get("max_actions") == 18, "Protocol max_actions must be 18")
+    _require(shared.get("max_actions") == 6 * len(tasks), "Protocol max_actions must be six per task")
     for key, cap in GLOBAL_BUDGET.items():
         expected = float(shared["total_budget"][key]) * protocol["formal_unit_count"]
-        _require(abs(expected - float(cap)) <= 1e-12, f"Protocol-derived global {key} cap mismatch")
+        scaled_cap = float(cap) * len(tasks) / 3
+        _require(abs(expected - scaled_cap) <= 1e-12, f"Protocol-derived global {key} cap mismatch")
     inventory: list[dict[str, Any]] = []
     preparations: list[dict[str, Any]] = []
     expected_preparations = {
@@ -96,7 +99,7 @@ def validate_inputs(protocol_path: Path, checkpoint_root: Path) -> dict[str, Any
         for task in tasks
     }
     actual_preparations = set(checkpoint_root.glob("seed-*/checkpoints/*/preparation.json"))
-    _require(actual_preparations == expected_preparations, "Checkpoint tree must contain exactly the expected 3 x 3 preparation records")
+    _require(actual_preparations == expected_preparations, "Checkpoint tree must contain exactly the expected preparation records")
 
     for seed in seeds:
         for task in tasks:
@@ -203,7 +206,11 @@ def _unit_config(
     unit_id = f"{strategy_name}-seed-{seed}"
     experiment_id = (
         f"{protocol['suite_id']}-{unit_id}"
-        if protocol["schema_version"] == "are-algorithm-comparison-suite-v0.7"
+        if protocol["schema_version"]
+        in {
+            "are-algorithm-comparison-suite-v0.7",
+            "are-algorithm-comparison-suite-v0.7.1",
+        }
         else unit_id
     )
     common: dict[str, Any] = {
@@ -218,7 +225,7 @@ def _unit_config(
         "strategy": strategy["runtime_strategy"],
         "candidate_origin": strategy["candidate_origin"],
         "total_budget": shared["total_budget"],
-        "max_actions": 18,
+        "max_actions": shared["max_actions"],
         "max_concurrent_rollouts": shared["max_concurrent_rollouts"],
         "max_action_retries": shared["max_action_retries"],
         "post_rollout_wall_reserve_seconds": 300,
@@ -241,6 +248,8 @@ def _unit_config(
         common["formal_protocol_revision"] = "TRACE-v0.6-post-hoc-budget-clarification"
     elif protocol["schema_version"] == "are-algorithm-comparison-suite-v0.7":
         common["formal_protocol_revision"] = "TRACE-v0.7-frozen-expanded-comparison"
+    elif protocol["schema_version"] == "are-algorithm-comparison-suite-v0.7.1":
+        common["formal_protocol_revision"] = "TRACE-v0.7.1-infrastructure-exclusion"
     root_tasks = [
         {"candidate_id": f"task-{index:02d}", "task_id": task}
         for index, task in enumerate(tasks, 1)
@@ -375,6 +384,7 @@ def materialize_suite(
     revised = protocol["schema_version"] in {
         "are-algorithm-comparison-suite-v0.6",
         "are-algorithm-comparison-suite-v0.7",
+        "are-algorithm-comparison-suite-v0.7.1",
     }
     units: list[dict[str, Any]] = []
     configs: list[dict[str, Any]] = []
@@ -429,12 +439,10 @@ def materialize_suite(
     _require(not extras, f"Suite config directory contains unexpected configs: {sorted(str(path) for path in extras)}")
     global_budget = dict(GLOBAL_BUDGET)
     if revised:
-        global_budget.update(
-            {
-                key: float(protocol["shared"]["total_budget"][key]) * len(configs)
-                for key in ("input_tokens", "output_tokens")
-            }
-        )
+        global_budget = {
+            key: float(protocol["shared"]["total_budget"][key]) * len(configs)
+            for key in HARD_BUDGET_KEYS
+        }
     manifest = {
         "schema_version": REVISED_SUITE_SCHEMA_VERSION if revised else SUITE_SCHEMA_VERSION,
         "suite_sha256": suite_sha256,
@@ -535,13 +543,13 @@ def validate_completion(
     _require(result.get("experiment_seed") == config.get("experiment_seed"), "Controller result seed mismatch")
     _require(result.get("model") == config.get("model"), "Controller result model mismatch")
     _require(result.get("sampling_config") == config.get("sampling"), "Controller result sampling mismatch")
-    _require(result.get("completed_actions") == 18, "Controller run must have exactly 18 completed actions")
+    _require(result.get("completed_actions") == config["max_actions"], "Controller run has an invalid completed action count")
     _require(result.get("failed_actions") == 0, "Controller run contains failed actions")
     _require(not result.get("infrastructure_failures"), "Controller run contains infrastructure failures")
     observations = result.get("observations") or []
-    _require(len(observations) == 18, "Controller result must contain exactly 18 observations")
+    _require(len(observations) == config["max_actions"], "Controller result has an invalid observation count")
     tasks = set(config.get("root_tasks") and [row["task_id"] for row in config["root_tasks"]] or [row["task_id"] for row in config["candidates"]])
-    _require({row.get("task_id") for row in observations} == tasks and len(tasks) == 3, "Controller result does not cover all three evaluation tasks")
+    _require({row.get("task_id") for row in observations} == tasks and len(tasks) in {2, 3}, "Controller result does not cover every evaluation task")
     initial = result.get("initial_total_budget") or {}
     for key in HARD_BUDGET_KEYS:
         _require(float(initial.get(key, -1)) == float(config["total_budget"][key]), f"Controller result initial {key} mismatch")
@@ -559,6 +567,7 @@ def validate_completion(
         in {
             "TRACE-v0.6-post-hoc-budget-clarification",
             "TRACE-v0.7-frozen-expanded-comparison",
+            "TRACE-v0.7.1-infrastructure-exclusion",
         },
         "Controller result contains an action reservation overrun",
     )
@@ -702,7 +711,7 @@ def run_suite(
     expected_global = dict(GLOBAL_BUDGET)
     if revised:
         first_config = json.loads(Path(manifest["units"][0]["config_path"]).read_text(encoding="utf-8"))
-        expected_global.update({key: float(first_config["total_budget"][key]) * 15 for key in ("input_tokens", "output_tokens")})
+        expected_global = {key: float(first_config["total_budget"][key]) * 15 for key in HARD_BUDGET_KEYS}
     _require(manifest.get("global_budget") == expected_global, "Materialized suite global budget does not match the frozen 15-unit cap")
     _require(
         len({unit.get("suite_unit_id") for unit in manifest["units"]}) == 15,
