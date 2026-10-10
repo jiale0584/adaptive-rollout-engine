@@ -700,7 +700,7 @@ def run_checkpoint_continuation(
     else:
         branch_job_name = state["harbor_job"]
         branch_job_dir = Path(state["job_dir"])
-        artifacts = state["artifacts"]
+        artifacts = state.get("artifacts") or _validate_rollout_artifacts(branch_job_dir)
 
     phase_result = artifacts["phase_result"]
     regrade_job_name = f"{job_name}-{branch_id}-regrade"
@@ -714,18 +714,24 @@ def run_checkpoint_continuation(
             + json.dumps(regrade_exclude_paths, separators=(",", ":"))
         )
     try:
-        regrade_job_dir = _run_harbor(
-            swebench_root=swebench_root,
-            env=env,
-            task_id=task_id,
-            model="replay",
-            job_name=regrade_job_name,
-            agent=regrade_agent,
-            agent_kwargs=regrade_kwargs,
-            sandbox_provider=sandbox_provider,
-            timeout_seconds=harbor_timeout(),
-        )
-        _validate_regrade_replay(regrade_job_dir)
+        existing_regrade_dir = swebench_root / "jobs" / regrade_job_name
+        try:
+            _validate_regrade_replay(existing_regrade_dir)
+        except Exception:
+            regrade_job_dir = _run_harbor(
+                swebench_root=swebench_root,
+                env=env,
+                task_id=task_id,
+                model="replay",
+                job_name=regrade_job_name,
+                agent=regrade_agent,
+                agent_kwargs=regrade_kwargs,
+                sandbox_provider=sandbox_provider,
+                timeout_seconds=harbor_timeout(),
+            )
+            _validate_regrade_replay(regrade_job_dir)
+        else:
+            regrade_job_dir = existing_regrade_dir
     except Exception as exc:
         raise ContinuationFailure(
             str(exc),

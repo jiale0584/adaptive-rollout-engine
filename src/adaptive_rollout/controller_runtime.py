@@ -1509,16 +1509,17 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                     candidate.branch_count += 1
                 else:
                     candidate.continuation_count += 1
+                child_manifest = None
                 if row.action != "root":
                     try:
                         candidate.latest_path = _find_checkpoint(
                             rollout_job, int(summary["final_api_calls"])
                         )
-                    except RuntimeError:
+                        child_manifest, _ = load_checkpoint(candidate.latest_path)
+                    except (OSError, KeyError, TypeError, ValueError, RuntimeError):
                         candidate.latest_path = None
                 child_checkpoint_fingerprint = None
-                if candidate.latest_path is not None:
-                    child_manifest, _ = load_checkpoint(candidate.latest_path)
+                if candidate.latest_path is not None and child_manifest is not None:
                     child_checkpoint_fingerprint = checkpoint_fingerprint(child_manifest)
                     child_node_id = _tree_node_id(
                         candidate.candidate_id, child_checkpoint_fingerprint
