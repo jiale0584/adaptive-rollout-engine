@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import json
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -398,6 +400,54 @@ class ComparisonSuiteTest(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "revised materialization"):
                 initialize_revised_ledger(manifest_path)
+
+    def test_parallel_runner_keeps_atomic_ledger_and_resumes_units(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            suite = Path(temporary) / "suite"
+            manifest_path = materialize_suite(
+                PROTOCOL, self.checkpoints, suite, self.swebench_root
+            )
+            invocations: list[str] = []
+            active = 0
+            peak = 0
+            lock = threading.Lock()
+
+            def controller(command, check):
+                nonlocal active, peak
+                self.assertFalse(check)
+                config = json.loads(Path(command[2]).read_text())
+                with lock:
+                    active += 1
+                    peak = max(peak, active)
+                time.sleep(0.01)
+                output = Path(config["output_dir"]) / "controller_run.json"
+                output.parent.mkdir(parents=True, exist_ok=True)
+                output.write_text(json.dumps(completed_result(config)))
+                with lock:
+                    invocations.append(config["suite_unit_id"])
+                    active -= 1
+                return unittest.mock.Mock(returncode=0)
+
+            with patch(
+                "adaptive_rollout.comparison_suite.subprocess.run",
+                side_effect=controller,
+            ):
+                first = run_suite(
+                    manifest_path,
+                    controller_command="fake-controller",
+                    max_parallel_units=2,
+                    max_units=2,
+                )
+                self.assertEqual(first, (suite / "execution_ledger.json").resolve())
+                self.assertEqual(len(invocations), 2)
+                run_suite(
+                    manifest_path,
+                    controller_command="fake-controller",
+                    max_parallel_units=3,
+                )
+            self.assertEqual(len(invocations), 15)
+            self.assertEqual(len(set(invocations)), 15)
+            self.assertEqual(peak, 3)
 
 
 if __name__ == "__main__":

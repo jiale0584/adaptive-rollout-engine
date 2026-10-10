@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import hashlib
 import json
 import shutil
@@ -670,7 +671,15 @@ def initialize_revised_ledger(manifest_path: Path) -> Path:
     return ledger_path
 
 
-def run_suite(manifest_path: Path, *, controller_command: str = "are-run-controller") -> Path:
+def run_suite(
+    manifest_path: Path,
+    *,
+    controller_command: str = "are-run-controller",
+    max_parallel_units: int = 1,
+    max_units: int | None = None,
+) -> Path:
+    _require(1 <= max_parallel_units <= 3, "max_parallel_units must be between 1 and 3")
+    _require(max_units is None or max_units > 0, "max_units must be greater than zero")
     manifest_path = manifest_path.expanduser().resolve()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     revised = manifest.get("schema_version") == REVISED_SUITE_SCHEMA_VERSION
@@ -753,40 +762,103 @@ def run_suite(manifest_path: Path, *, controller_command: str = "are-run-control
         prepared.append((unit, config, final_path))
     _write_json(ledger_path, ledger)
 
-    for unit, config, final_path in prepared:
+    queue = [
+        row
+        for row in prepared
+        if ledger["units"][row[0]["suite_unit_id"]]["status"]
+        not in {"completed", "carried"}
+    ]
+    _require(
+        all(
+            ledger["units"][unit["suite_unit_id"]]["status"]
+            in {"pending", "reserved", "running", "failed"}
+            for unit, _, _ in queue
+        ),
+        "Suite contains a unit that cannot be resumed safely",
+    )
+    if max_units is not None:
+        queue = queue[:max_units]
+    executable = shutil.which(controller_command) or controller_command
+    active: dict[
+        concurrent.futures.Future[subprocess.CompletedProcess[Any]],
+        tuple[dict[str, Any], dict[str, Any], Path],
+    ] = {}
+    first_error: Exception | None = None
+
+    def reserve_and_submit(
+        executor: concurrent.futures.ThreadPoolExecutor,
+        row: tuple[dict[str, Any], dict[str, Any], Path],
+    ) -> None:
+        unit, _, _ = row
         entry = ledger["units"][unit["suite_unit_id"]]
-        if entry["status"] in {"completed", "carried"}:
-            continue
         if entry["status"] == "pending":
             for key, cap in manifest["global_budget"].items():
                 if actual[key] + reserved[key] + float(unit["unit_budget"][key]) > float(cap) + 1e-12:
-                    raise RuntimeError(f"Global suite {key} reservation would exceed the remaining budget")
+                    raise RuntimeError(
+                        f"Global suite {key} reservation would exceed the remaining budget"
+                    )
             entry.update({"status": "reserved", "reservation": unit["unit_budget"]})
             for key in reserved:
                 reserved[key] += float(unit["unit_budget"][key])
-            _write_json(ledger_path, ledger)
         entry["status"] = "running"
         entry["attempts"] = int(entry.get("attempts", 0)) + 1
         _write_json(ledger_path, ledger)
-        executable = shutil.which(controller_command) or controller_command
-        completed = subprocess.run([executable, "--config", unit["config_path"]], check=False)
-        if completed.returncode != 0:
-            entry.update({"status": "failed", "returncode": completed.returncode})
-            _write_json(ledger_path, ledger)
-            raise RuntimeError(f"Controller failed for {unit['suite_unit_id']} with exit code {completed.returncode}")
-        try:
-            result = validate_completion(final_path, config)
-        except (KeyError, TypeError, ValueError) as error:
-            entry.update({"status": "failed_validation", "validation_error": str(error)})
-            _write_json(ledger_path, ledger)
-            raise
-        usage = _usage(result)
-        reservation = entry["reservation"]
-        for key in actual:
-            reserved[key] -= float(reservation[key])
-            actual[key] += usage[key]
-        entry.update({"status": "completed", "result_path": str(final_path), "usage": usage})
-        _write_json(ledger_path, ledger)
+        future = executor.submit(
+            subprocess.run,
+            [executable, "--config", unit["config_path"]],
+            check=False,
+        )
+        active[future] = row
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_parallel_units) as executor:
+        while queue or active:
+            while queue and len(active) < max_parallel_units and first_error is None:
+                reserve_and_submit(executor, queue.pop(0))
+            if not active:
+                break
+            done, _ = concurrent.futures.wait(
+                active, return_when=concurrent.futures.FIRST_COMPLETED
+            )
+            for future in done:
+                unit, config, final_path = active.pop(future)
+                entry = ledger["units"][unit["suite_unit_id"]]
+                completed = future.result()
+                if completed.returncode != 0:
+                    entry.update({"status": "failed", "returncode": completed.returncode})
+                    first_error = first_error or RuntimeError(
+                        f"Controller failed for {unit['suite_unit_id']} with exit code {completed.returncode}"
+                    )
+                    _write_json(ledger_path, ledger)
+                    continue
+                try:
+                    result = validate_completion(final_path, config)
+                except (KeyError, TypeError, ValueError) as error:
+                    entry.update(
+                        {"status": "failed_validation", "validation_error": str(error)}
+                    )
+                    first_error = first_error or error
+                    _write_json(ledger_path, ledger)
+                    continue
+                usage = _usage(result)
+                reservation = entry["reservation"]
+                for key in actual:
+                    reserved[key] -= float(reservation[key])
+                    actual[key] += usage[key]
+                entry.update(
+                    {
+                        "status": "completed",
+                        "result_path": str(final_path),
+                        "usage": usage,
+                    }
+                )
+                _write_json(ledger_path, ledger)
+    if first_error is not None:
+        raise first_error
+    if any(
+        entry.get("status") not in {"completed", "carried"}
+        for entry in ledger["units"].values()
+    ):
+        return ledger_path
 
     results = []
     totals = {key: 0.0 for key in manifest["global_budget"]}
@@ -832,6 +904,8 @@ def main() -> None:
     run_parser = subparsers.add_parser("run")
     run_parser.add_argument("--manifest", type=Path, required=True)
     run_parser.add_argument("--controller-command", default="are-run-controller")
+    run_parser.add_argument("--max-parallel-units", type=int, default=1)
+    run_parser.add_argument("--max-units", type=int)
     recover_parser = subparsers.add_parser("recover")
     recover_parser.add_argument("--manifest", type=Path, required=True)
     args = parser.parse_args()
@@ -841,7 +915,14 @@ def main() -> None:
     elif args.command == "materialize":
         print(materialize_suite(args.protocol, args.checkpoints, args.out, args.swebench_root))
     elif args.command == "run":
-        print(run_suite(args.manifest, controller_command=args.controller_command))
+        print(
+            run_suite(
+                args.manifest,
+                controller_command=args.controller_command,
+                max_parallel_units=args.max_parallel_units,
+                max_units=args.max_units,
+            )
+        )
     else:
         print(initialize_revised_ledger(args.manifest))
 

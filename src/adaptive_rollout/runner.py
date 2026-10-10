@@ -593,20 +593,30 @@ def run_checkpoint_continuation(
     if state is None:
         rollout_started = time.monotonic()
         artifacts = None
+        reused_existing_rollout = False
+        existing_job_dir = swebench_root / "jobs" / branch_job_name
         try:
-            branch_job_dir = _run_harbor(
-                swebench_root=swebench_root,
-                env=env,
-                task_id=task_id,
-                model=model,
-                job_name=branch_job_name,
-                agent="adaptive_rollout.harbor_agent:CheckpointHarborAgent",
-                agent_kwargs=kwargs,
-                agent_env=agent_env
-                + [f"ARE_TASK_ID={task_id}", f"ARE_RUN_ID={job_name}"],
-                sandbox_provider=sandbox_provider,
-                timeout_seconds=harbor_timeout(),
-            )
+            artifacts = _validate_rollout_artifacts(existing_job_dir)
+        except ContinuationFailure:
+            pass
+        else:
+            branch_job_dir = existing_job_dir
+            reused_existing_rollout = True
+        try:
+            if artifacts is None:
+                branch_job_dir = _run_harbor(
+                    swebench_root=swebench_root,
+                    env=env,
+                    task_id=task_id,
+                    model=model,
+                    job_name=branch_job_name,
+                    agent="adaptive_rollout.harbor_agent:CheckpointHarborAgent",
+                    agent_kwargs=kwargs,
+                    agent_env=agent_env
+                    + [f"ARE_TASK_ID={task_id}", f"ARE_RUN_ID={job_name}"],
+                    sandbox_provider=sandbox_provider,
+                    timeout_seconds=harbor_timeout(),
+                )
         except Exception as exc:
             failed_job_dir = swebench_root / "jobs" / branch_job_name
             try:
@@ -630,7 +640,15 @@ def run_checkpoint_continuation(
                     },
                 ) from exc
             branch_job_dir = failed_job_dir
-        rollout_seconds = time.monotonic() - rollout_started
+        if reused_existing_rollout:
+            job_result = json.loads(
+                (branch_job_dir / "result.json").read_text(encoding="utf-8")
+            )
+            started = datetime.fromisoformat(str(job_result["started_at"]).replace("Z", "+00:00"))
+            finished = datetime.fromisoformat(str(job_result["finished_at"]).replace("Z", "+00:00"))
+            rollout_seconds = max(0.0, (finished - started).total_seconds())
+        else:
+            rollout_seconds = time.monotonic() - rollout_started
         if artifacts is None:
             try:
                 artifacts = _validate_rollout_artifacts(branch_job_dir)
