@@ -644,8 +644,18 @@ def run_checkpoint_continuation(
             job_result = json.loads(
                 (branch_job_dir / "result.json").read_text(encoding="utf-8")
             )
-            started = datetime.fromisoformat(str(job_result["started_at"]).replace("Z", "+00:00"))
-            finished = datetime.fromisoformat(str(job_result["finished_at"]).replace("Z", "+00:00"))
+            started = datetime.fromisoformat(
+                str(job_result["started_at"]).replace("Z", "+00:00")
+            )
+            finished = datetime.fromisoformat(
+                str(job_result.get("finished_at") or job_result["updated_at"]).replace(
+                    "Z", "+00:00"
+                )
+            )
+            if started.tzinfo is None:
+                started = started.astimezone()
+            if finished.tzinfo is None:
+                finished = finished.astimezone()
             rollout_seconds = max(0.0, (finished - started).total_seconds())
         else:
             rollout_seconds = time.monotonic() - rollout_started

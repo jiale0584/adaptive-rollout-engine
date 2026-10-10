@@ -1,0 +1,61 @@
+{
+  "schema_version": "are-formal-comparison-revised-summary-v0.1",
+  "status": "completed_revised_continuation",
+  "suite_sha256": "7309f6fe23da6c11d133bf6f677198cb5df12088d4ffe7361913a4c5956c26e0",
+  "source_v0_5_suite_sha256": "d70cca721ed3562c999e3555cefd9dd3167f1274f608103cf01117379e83d393",
+  "artifact_hashes": {
+    "materialization_manifest_sha256": "2660a2a0640f0edf46ef55068f287d6b829aa16e38e0bfa574c1ce05ba1e8a59",
+    "execution_ledger_sha256": "a175dba9f30f0dd54c93ab952280a20a2152c9d23f0b4fec19f6863d968db68f",
+    "summary_sha256": "2cb35e1f0e338758829146bfb9f82e01fcf284a046b02f97c7b2422f3c107b87"
+  },
+  "counts": {
+    "completed_units": 15,
+    "carried_v0_5_units": 5,
+    "new_v0_6_units": 10,
+    "remaining_units": 0
+  },
+  "hard_budget_usage": {
+    "model_calls": 3081,
+    "cost_usd": 2.497627113,
+    "wall_seconds": 60257.160263086655,
+    "input_tokens": 55595561,
+    "output_tokens": 2327129
+  },
+  "hard_budget_limits": {
+    "model_calls": 3240,
+    "cost_usd": 8.1,
+    "wall_seconds": 486000,
+    "input_tokens": 315000000,
+    "output_tokens": 31500000
+  },
+  "paid_interruption_overhead": {
+    "known_duplicate_model_cost_usd": 0.00172269,
+    "known_duplicate_input_tokens": 41071,
+    "known_duplicate_output_tokens": 757,
+    "actual_paid_model_cost_usd": 2.499349803,
+    "scope": "Fixed seed 20261011 Action 012 original interrupted Harbor job; excluded from formal comparison usage"
+  },
+  "execution": {
+    "maximum_parallel_configs_configured": 10,
+    "maximum_rollouts_per_config": 2,
+    "maximum_rollout_concurrency_configured": 20,
+    "exact_peak_live_sandboxes_recorded": null,
+    "formal_execution_elapsed_seconds": 20541.053329,
+    "first_decision_at": "2026-10-10T01:30:06.722840+00:00",
+    "last_result_at": "2026-10-10T07:12:27.776169+00:00"
+  },
+  "strategies": {
+    "root_uniform": {"units": 3, "reward": 0, "success_failure_pairs": 0, "model_calls": 646, "model_cost_usd": 0.41508486},
+    "fixed_branching": {"units": 3, "reward": 1, "success_failure_pairs": 1, "model_calls": 646, "model_cost_usd": 0.618873198},
+    "success_oriented_adaptive": {"units": 3, "reward": 0, "success_failure_pairs": 0, "model_calls": 640, "model_cost_usd": 0.654114504},
+    "trace_contrastive": {"units": 3, "reward": 1, "success_failure_pairs": 1, "model_calls": 576, "model_cost_usd": 0.435624444},
+    "cost_aware_contrastive": {"units": 3, "reward": 0, "success_failure_pairs": 0, "model_calls": 573, "model_cost_usd": 0.373930107}
+  },
+  "limitations": [
+    "TRACE v0.6 is a post-hoc protocol revision and is not the frozen TRACE v0.5 experiment.",
+    "Only three held-out tasks are independent evaluation clusters; strategy differences are exploratory.",
+    "Both positive rewards occurred on the Ansible task.",
+    "User interruptions caused one known duplicate paid model request and multiple verifier retries.",
+    "No time-series telemetry was retained for exact peak live Sandbox count."
+  ]
+}

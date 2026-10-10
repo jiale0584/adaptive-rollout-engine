@@ -678,7 +678,7 @@ def run_suite(
     max_parallel_units: int = 1,
     max_units: int | None = None,
 ) -> Path:
-    _require(1 <= max_parallel_units <= 3, "max_parallel_units must be between 1 and 3")
+    _require(1 <= max_parallel_units <= 10, "max_parallel_units must be between 1 and 10")
     _require(max_units is None or max_units > 0, "max_units must be greater than zero")
     manifest_path = manifest_path.expanduser().resolve()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

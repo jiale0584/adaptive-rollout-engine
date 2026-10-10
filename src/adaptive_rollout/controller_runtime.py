@@ -1146,9 +1146,13 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
         return summary, rollout_job, regrade_job, started_at, _now()
 
     def submit(
-        executor: concurrent.futures.ThreadPoolExecutor, row: RuntimeAction
+        executor: concurrent.futures.ThreadPoolExecutor,
+        row: RuntimeAction,
+        *,
+        resume_orphan: bool = False,
     ) -> None:
-        row.attempts += 1
+        if not resume_orphan:
+            row.attempts += 1
         row.decision_record.update(
             {
                 "status": "running",
@@ -1162,7 +1166,10 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_concurrent) as executor:
         for row in resume_actions:
-            submit(executor, row)
+            # The prior process may have completed a paid Harbor rollout before it
+            # persisted local state. Reuse the same job identity so the runner can
+            # discover those artifacts instead of launching a duplicate attempt.
+            submit(executor, row, resume_orphan=True)
         while True:
             scheduled = False
             while (
