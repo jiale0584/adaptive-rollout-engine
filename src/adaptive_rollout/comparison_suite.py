@@ -82,7 +82,10 @@ def validate_inputs(protocol_path: Path, checkpoint_root: Path) -> dict[str, Any
     expected_task_counts = {2, 3} if protocol.get("schema_version") == "are-algorithm-comparison-suite-v0.7.1" else {3}
     _require(len(tasks or []) in expected_task_counts and len(set(tasks)) == len(tasks), "Protocol has an invalid evaluation task count")
     _require(steps == [3, 7, 12], "Protocol checkpoint_steps must be [3, 7, 12]")
-    _require(list(protocol.get("strategies") or {}) == list(STRATEGIES), "Protocol must define the five frozen strategies in order")
+    _require(
+        set(protocol.get("strategies") or {}) == set(STRATEGIES),
+        "Protocol must define exactly the five frozen strategies",
+    )
     _require(protocol.get("formal_unit_count") == 15, "Protocol formal_unit_count must be 15")
 
     shared = protocol["shared"]
