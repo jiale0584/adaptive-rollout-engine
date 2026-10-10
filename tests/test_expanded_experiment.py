@@ -176,17 +176,19 @@ class ExpandedExperimentTest(unittest.TestCase):
     def test_checkpoint_preparation_backs_off_only_on_resource_pressure(self) -> None:
         checkpoint_root = self.root / "pressure-checkpoints"
         failed = False
+        failure_lock = threading.Lock()
 
         def prepare(**kwargs):
             nonlocal failed
-            if not failed:
-                failed = True
-                raise RuntimeError("status code 429: rate limit")
+            with failure_lock:
+                if not failed:
+                    failed = True
+                    raise RuntimeError("status code 429: rate limit")
             task_root = kwargs["out_root"] / kwargs["task_id"]
             rows = []
             for step in kwargs["checkpoint_steps"]:
                 path = task_root / f"step-{step:04d}"
-                path.mkdir(parents=True)
+                path.mkdir(parents=True, exist_ok=True)
                 rows.append({"step": step, "path": str(path)})
             path = task_root / "preparation.json"
             path.write_text(

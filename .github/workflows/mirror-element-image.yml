@@ -26,6 +26,7 @@ jobs:
     env:
       SOURCE_IMAGE: ghcr.io/scaleapi/swe-bench_pro-v2:${{ matrix.task_id }}
       AGENT_VERSION: 2.4.6
+      AGENT_BUILD_REVISION: 2
       ACR_REGISTRY: ${{ secrets.ACR_REGISTRY }}
       ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
       ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
@@ -70,8 +71,11 @@ jobs:
           existing_agent=$(skopeo inspect --creds "$ACR_USERNAME:$ACR_PASSWORD" \
             "$target" --format '{{ index .Labels "io.adaptive-rollout.agent-version" }}' \
             2>/dev/null || true)
+          existing_revision=$(skopeo inspect --creds "$ACR_USERNAME:$ACR_PASSWORD" \
+            "$target" --format '{{ index .Labels "io.adaptive-rollout.agent-build-revision" }}' \
+            2>/dev/null || true)
           echo "source_digest=$source_digest" >> "$GITHUB_OUTPUT"
-          if [[ "$existing_source" == "$source_digest" && "$existing_agent" == "$AGENT_VERSION" ]]; then
+          if [[ "$existing_source" == "$source_digest" && "$existing_agent" == "$AGENT_VERSION" && "$existing_revision" == "$AGENT_BUILD_REVISION" ]]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -104,18 +108,23 @@ jobs:
           ARG BASE_IMAGE
           ARG SOURCE_DIGEST
           ARG AGENT_VERSION
+          ARG AGENT_BUILD_REVISION
           FROM ${BASE_IMAGE}
           ARG SOURCE_DIGEST
           ARG AGENT_VERSION
+          ARG AGENT_BUILD_REVISION
           LABEL io.adaptive-rollout.source-digest="${SOURCE_DIGEST}"
           LABEL io.adaptive-rollout.agent-version="${AGENT_VERSION}"
+          LABEL io.adaptive-rollout.agent-build-revision="${AGENT_BUILD_REVISION}"
           USER root
           SHELL ["/bin/bash", "-lc"]
           COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /uvx /bin/
           RUN set -euo pipefail; \
               export PATH=/root/.local/bin:$PATH; \
+              rm -rf /root/.local/share/uv/tools/mini-swe-agent /root/.local/bin/mini-swe-agent; \
               uv tool install --python 3.12 "mini-swe-agent==${AGENT_VERSION}" --with litellm --with orjson --with fastapi; \
-              mini-swe-agent --help >/dev/null
+              mini-swe-agent --help >/dev/null; \
+              /root/.local/share/uv/tools/mini-swe-agent/bin/python -c 'from minisweagent.agents.interactive import InteractiveAgent'
           ENV PATH="/root/.local/bin:${PATH}"
           EOF
           image="$ACR_REGISTRY/swe-bench_pro-v2:$TARGET_TAG"
@@ -124,6 +133,7 @@ jobs:
             --build-arg "BASE_IMAGE=$image" \
             --build-arg "SOURCE_DIGEST=${{ steps.provenance.outputs.source_digest }}" \
             --build-arg "AGENT_VERSION=$AGENT_VERSION" \
+            --build-arg "AGENT_BUILD_REVISION=$AGENT_BUILD_REVISION" \
             --tag "$image" \
             --push \
             /tmp/adaptive-rollout-image
