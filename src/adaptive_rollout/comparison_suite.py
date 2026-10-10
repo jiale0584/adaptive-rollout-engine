@@ -208,7 +208,7 @@ def _unit_config(
     strategy = protocol["strategies"][strategy_name]
     unit_id = f"{strategy_name}-seed-{seed}"
     experiment_id = (
-        f"{protocol['suite_id']}-{unit_id}"
+        f"{protocol.get('experiment_id_prefix', protocol['suite_id'])}-{unit_id}"
         if protocol["schema_version"]
         in {
             "are-algorithm-comparison-suite-v0.7",

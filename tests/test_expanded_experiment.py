@@ -136,6 +136,7 @@ class ExpandedExperimentTest(unittest.TestCase):
         reduced = json.loads(protocols["suite-0"].read_text())
         unchanged = json.loads(protocols["suite-1"].read_text())
         self.assertEqual(reduced["schema_version"], "are-algorithm-comparison-suite-v0.7.1")
+        self.assertEqual(reduced["experiment_id_prefix"], "suite-0-v0.7.1")
         self.assertEqual(len(reduced["evaluation_task_ids"]), 2)
         self.assertEqual(reduced["shared"]["max_actions"], 12)
         self.assertEqual(reduced["two_stage"]["root_budget"], 4)

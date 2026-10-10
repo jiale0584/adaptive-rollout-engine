@@ -245,6 +245,11 @@ def write_suite_protocols(master_path: Path, output_dir: Path) -> dict[str, Path
             "master_protocol_path": str(loaded["path"]),
             "master_protocol_sha256": loaded["sha256"],
             "suite_id": suite["suite_id"],
+            **(
+                {"experiment_id_prefix": f"{suite['suite_id']}-v0.7.1"}
+                if raw["schema_version"] == AMENDED_MASTER_SCHEMA_VERSION
+                else {}
+            ),
             "development_task_ids": raw["development_task_ids"],
             "evaluation_task_ids": suite["evaluation_task_ids"],
             "replicate_seeds": raw["replicate_seeds"],
