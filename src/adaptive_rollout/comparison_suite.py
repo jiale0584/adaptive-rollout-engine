@@ -525,7 +525,12 @@ def run_suite(manifest_path: Path, *, controller_command: str = "are-run-control
         final_path = Path(unit["output_dir"]) / "controller_run.json"
         entry = ledger["units"].setdefault(unit["suite_unit_id"], {"status": "pending"})
         if final_path.exists():
-            result = validate_completion(final_path, config)
+            try:
+                result = validate_completion(final_path, config)
+            except (KeyError, TypeError, ValueError) as error:
+                entry.update({"status": "failed_validation", "validation_error": str(error)})
+                _write_json(ledger_path, ledger)
+                raise
             entry.update({"status": "completed", "result_path": str(final_path), "usage": _usage(result)})
         if entry.get("status") == "completed":
             _require(final_path.exists(), f"Ledger completion has no final result: {final_path}")
@@ -562,7 +567,12 @@ def run_suite(manifest_path: Path, *, controller_command: str = "are-run-control
             entry.update({"status": "failed", "returncode": completed.returncode})
             _write_json(ledger_path, ledger)
             raise RuntimeError(f"Controller failed for {unit['suite_unit_id']} with exit code {completed.returncode}")
-        result = validate_completion(final_path, config)
+        try:
+            result = validate_completion(final_path, config)
+        except (KeyError, TypeError, ValueError) as error:
+            entry.update({"status": "failed_validation", "validation_error": str(error)})
+            _write_json(ledger_path, ledger)
+            raise
         usage = _usage(result)
         reservation = entry["reservation"]
         for key in actual:

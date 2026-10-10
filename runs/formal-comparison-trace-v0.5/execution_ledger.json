@@ -1,0 +1,105 @@
+{
+  "global_budget": {
+    "cost_usd": 8.1,
+    "model_calls": 3240,
+    "wall_seconds": 486000.0
+  },
+  "schema_version": "are-comparison-suite-ledger-v0.1",
+  "suite_sha256": "d70cca721ed3562c999e3555cefd9dd3167f1274f608103cf01117379e83d393",
+  "units": {
+    "cost_aware_contrastive-seed-20261009": {
+      "status": "pending"
+    },
+    "cost_aware_contrastive-seed-20261010": {
+      "status": "pending"
+    },
+    "cost_aware_contrastive-seed-20261011": {
+      "status": "pending"
+    },
+    "fixed_branching-seed-20261009": {
+      "attempts": 1,
+      "reservation": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "result_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/fixed_branching-seed-20261009/controller_run.json",
+      "status": "completed",
+      "usage": {
+        "cost_usd": 0.16564227600000003,
+        "model_calls": 216.0,
+        "wall_seconds": 4244.9933429160155
+      }
+    },
+    "fixed_branching-seed-20261010": {
+      "attempts": 1,
+      "reservation": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "status": "failed_validation",
+      "validation_error": "Controller result contains an action reservation overrun"
+    },
+    "fixed_branching-seed-20261011": {
+      "status": "pending"
+    },
+    "root_uniform-seed-20261009": {
+      "result_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/root_uniform-seed-20261009/controller_run.json",
+      "status": "completed",
+      "usage": {
+        "cost_usd": 0.14519506800000004,
+        "model_calls": 216.0,
+        "wall_seconds": 3676.5680894190446
+      }
+    },
+    "root_uniform-seed-20261010": {
+      "attempts": 1,
+      "reservation": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "result_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/root_uniform-seed-20261010/controller_run.json",
+      "status": "completed",
+      "usage": {
+        "cost_usd": 0.13944003000000005,
+        "model_calls": 216.0,
+        "wall_seconds": 3647.9043780375505
+      }
+    },
+    "root_uniform-seed-20261011": {
+      "attempts": 1,
+      "reservation": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "result_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/root_uniform-seed-20261011/controller_run.json",
+      "status": "completed",
+      "usage": {
+        "cost_usd": 0.13044976200000002,
+        "model_calls": 214.0,
+        "wall_seconds": 3628.379822164192
+      }
+    },
+    "success_oriented_adaptive-seed-20261009": {
+      "status": "pending"
+    },
+    "success_oriented_adaptive-seed-20261010": {
+      "status": "pending"
+    },
+    "success_oriented_adaptive-seed-20261011": {
+      "status": "pending"
+    },
+    "trace_contrastive-seed-20261009": {
+      "status": "pending"
+    },
+    "trace_contrastive-seed-20261010": {
+      "status": "pending"
+    },
+    "trace_contrastive-seed-20261011": {
+      "status": "pending"
+    }
+  }
+}

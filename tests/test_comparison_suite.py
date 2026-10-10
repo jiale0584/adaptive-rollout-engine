@@ -306,6 +306,13 @@ class ComparisonSuiteTest(unittest.TestCase):
             result_path.write_text(json.dumps(result))
             with self.assertRaisesRegex(ValueError, "suite_sha256 mismatch"):
                 validate_completion(result_path, config)
+            with self.assertRaisesRegex(ValueError, "suite_sha256 mismatch"):
+                run_suite(manifest_path, controller_command="fake-controller")
+            ledger = json.loads((suite / "execution_ledger.json").read_text())
+            self.assertEqual(
+                ledger["units"][unit["suite_unit_id"]]["status"],
+                "failed_validation",
+            )
 
 
 if __name__ == "__main__":
