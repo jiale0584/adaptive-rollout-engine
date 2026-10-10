@@ -11,6 +11,7 @@ from typing import Any
 
 from adaptive_rollout import comparison_suite
 from adaptive_rollout.runner import prepare_checkpoints
+from adaptive_rollout.task_preparation import admit_completed_smoke_results
 
 
 MASTER_SCHEMA_VERSION = "are-expanded-comparison-v0.7"
@@ -24,6 +25,14 @@ STRATEGIES = (
     "success_oriented_adaptive",
     "trace_contrastive",
     "cost_aware_contrastive",
+)
+RESOURCE_PRESSURE_PATTERNS = (
+    "too many sandboxes",
+    "capacity exceeded",
+    "quota exceeded",
+    "rate limit",
+    "status code 429",
+    "resource temporarily unavailable",
 )
 
 
@@ -47,6 +56,15 @@ def _write_json(path: Path, value: Any) -> None:
         json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     temporary.replace(path)
+
+
+def _resource_pressure_reason(error: Exception) -> str | None:
+    message = str(error).lower()
+    matched = next(
+        (pattern for pattern in RESOURCE_PRESSURE_PATTERNS if pattern in message),
+        None,
+    )
+    return f"error matched {matched!r}" if matched else None
 
 
 def _suite_tasks(suite: dict[str, Any]) -> list[str]:
@@ -282,6 +300,9 @@ def prepare_all_checkpoints(
             "master_path": str(loaded["path"]),
             "master_sha256": loaded["sha256"],
             "max_attempts": max_attempts,
+            "max_concurrent_requested": max_concurrent,
+            "active_concurrent_limit": max_concurrent,
+            "events": [],
             "jobs": jobs,
         }
         _write_json(ledger_path, ledger)
@@ -310,61 +331,95 @@ def prepare_all_checkpoints(
         queue.append(job_id)
     persist()
 
-    def run(job_id: str) -> None:
+    def run_attempt(job_id: str) -> None:
         entry = ledger["jobs"][job_id]
-        while int(entry.get("attempts", 0)) < max_attempts:
-            with lock:
-                entry["status"] = "running"
-                entry["attempts"] = int(entry.get("attempts", 0)) + 1
-                attempt = entry["attempts"]
-                persist()
-            task_hash = hashlib.sha256(entry["task_id"].encode()).hexdigest()[:10]
-            job_name = (
-                f"expanded-{entry['suite_id']}-seed-{entry['seed']}-{task_hash}"
-                f"-attempt-{attempt}"
+        with lock:
+            entry["status"] = "running"
+            entry["attempts"] = int(entry.get("attempts", 0)) + 1
+            attempt = entry["attempts"]
+            persist()
+        task_hash = hashlib.sha256(entry["task_id"].encode()).hexdigest()[:10]
+        job_name = (
+            f"expanded-{entry['suite_id']}-seed-{entry['seed']}-{task_hash}"
+            f"-attempt-{attempt}"
+        )
+        try:
+            path = prepare_checkpoints(
+                task_id=entry["task_id"],
+                checkpoint_steps=shared["checkpoint_steps"],
+                model=shared["model"],
+                job_name=job_name,
+                swebench_root=swebench_root,
+                out_root=Path(entry["preparation_path"]).parents[1],
+                sampling_config=shared["sampling"],
+                prefix_cost_usd=shared["root_action_budget"]["cost_usd"],
+                prefix_wall_seconds=shared["root_action_budget"]["wall_seconds"],
+                sandbox_provider=shared["sandbox_provider"],
             )
-            try:
-                path = prepare_checkpoints(
-                    task_id=entry["task_id"],
-                    checkpoint_steps=shared["checkpoint_steps"],
-                    model=shared["model"],
-                    job_name=job_name,
-                    swebench_root=swebench_root,
-                    out_root=Path(entry["preparation_path"]).parents[1],
-                    sampling_config=shared["sampling"],
-                    prefix_cost_usd=shared["root_action_budget"]["cost_usd"],
-                    prefix_wall_seconds=shared["root_action_budget"]["wall_seconds"],
-                    sandbox_provider=shared["sandbox_provider"],
-                )
-                expected = Path(entry["preparation_path"])
-                _require(path.expanduser().resolve() == expected.resolve(), f"Preparation output mismatch: {job_id}")
-                _validate_preparation(expected, task_id=entry["task_id"], shared=shared)
-            except Exception as error:
-                with lock:
-                    entry.update(
-                        status="failed",
-                        error_type=type(error).__name__,
-                        error=str(error),
-                    )
-                    persist()
-                if attempt == max_attempts:
-                    raise
-                continue
+            expected = Path(entry["preparation_path"])
+            _require(
+                path.expanduser().resolve() == expected.resolve(),
+                f"Preparation output mismatch: {job_id}",
+            )
+            _validate_preparation(
+                expected, task_id=entry["task_id"], shared=shared
+            )
+        except Exception as error:
             with lock:
-                entry.update(status="completed", job_name=job_name)
-                entry.pop("error_type", None)
-                entry.pop("error", None)
+                entry.update(
+                    status="failed",
+                    error_type=type(error).__name__,
+                    error=str(error),
+                )
                 persist()
-            return
+            raise
+        with lock:
+            entry.update(status="completed", job_name=job_name)
+            entry.pop("error_type", None)
+            entry.pop("error", None)
+            persist()
 
-    errors = []
+    errors: list[tuple[str, Exception]] = []
+    active_limit = min(
+        max_concurrent, int(ledger.get("active_concurrent_limit", max_concurrent))
+    )
+    ledger["max_concurrent_requested"] = max_concurrent
+    ledger["active_concurrent_limit"] = active_limit
+    ledger.setdefault("events", [])
+    persist()
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_concurrent) as executor:
-        futures = {executor.submit(run, job_id): job_id for job_id in queue}
-        for future in concurrent.futures.as_completed(futures):
-            try:
-                future.result()
-            except Exception as error:
-                errors.append((futures[future], error))
+        active: dict[concurrent.futures.Future[None], str] = {}
+        while queue or active:
+            while queue and len(active) < active_limit:
+                job_id = queue.pop(0)
+                active[executor.submit(run_attempt, job_id)] = job_id
+            done, _ = concurrent.futures.wait(
+                active, return_when=concurrent.futures.FIRST_COMPLETED
+            )
+            for future in done:
+                job_id = active.pop(future)
+                try:
+                    future.result()
+                except Exception as error:
+                    reason = _resource_pressure_reason(error)
+                    if reason is not None:
+                        previous_limit = active_limit
+                        active_limit = max(1, active_limit - 1)
+                        ledger["active_concurrent_limit"] = active_limit
+                        ledger["events"].append(
+                            {
+                                "kind": "resource_pressure_backoff",
+                                "job_id": job_id,
+                                "reason": reason,
+                                "previous_active_concurrent_limit": previous_limit,
+                                "active_concurrent_limit": active_limit,
+                            }
+                        )
+                        persist()
+                    if int(ledger["jobs"][job_id]["attempts"]) < max_attempts:
+                        queue.append(job_id)
+                    else:
+                        errors.append((job_id, error))
     if errors:
         job_id, error = errors[0]
         raise RuntimeError(f"Checkpoint preparation failed: {job_id}: {error}") from error
@@ -438,6 +493,10 @@ def main() -> None:
     materialize.add_argument("--checkpoint-root", type=Path, required=True)
     materialize.add_argument("--output", type=Path, required=True)
     materialize.add_argument("--swebench-root", type=Path, required=True)
+    environments = subparsers.add_parser("admit-environments")
+    environments.add_argument("--input", type=Path, required=True)
+    environments.add_argument("--swebench-root", type=Path, required=True)
+    environments.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "validate":
         loaded = load_master(args.master)
@@ -454,10 +513,18 @@ def main() -> None:
                 max_attempts=args.max_attempts,
             )
         )
-    else:
+    elif args.command == "materialize":
         print(
             materialize_expanded_experiment(
                 args.master, args.checkpoint_root, args.output, args.swebench_root
+            )
+        )
+    else:
+        print(
+            admit_completed_smoke_results(
+                args.input,
+                swebench_root=args.swebench_root,
+                output_path=args.output,
             )
         )
 

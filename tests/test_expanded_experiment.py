@@ -173,6 +173,55 @@ class ExpandedExperimentTest(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         self.assertTrue(all("suite-" in name and "seed-" in name for name in names))
 
+    def test_checkpoint_preparation_backs_off_only_on_resource_pressure(self) -> None:
+        checkpoint_root = self.root / "pressure-checkpoints"
+        failed = False
+
+        def prepare(**kwargs):
+            nonlocal failed
+            if not failed:
+                failed = True
+                raise RuntimeError("status code 429: rate limit")
+            task_root = kwargs["out_root"] / kwargs["task_id"]
+            rows = []
+            for step in kwargs["checkpoint_steps"]:
+                path = task_root / f"step-{step:04d}"
+                path.mkdir(parents=True)
+                rows.append({"step": step, "path": str(path)})
+            path = task_root / "preparation.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "status": "completed",
+                        "task_id": kwargs["task_id"],
+                        "model": kwargs["model"],
+                        "sampling_config": kwargs["sampling_config"],
+                        "checkpoint_steps": kwargs["checkpoint_steps"],
+                        "sandbox_provider": kwargs["sandbox_provider"],
+                        "checkpoints": rows,
+                    }
+                )
+            )
+            return path
+
+        with patch(
+            "adaptive_rollout.expanded_experiment.prepare_checkpoints",
+            side_effect=prepare,
+        ):
+            ledger_path = prepare_all_checkpoints(
+                self.master,
+                self.swebench,
+                checkpoint_root,
+                max_concurrent=4,
+                max_attempts=2,
+            )
+        ledger = json.loads(ledger_path.read_text())
+        self.assertEqual(ledger["max_concurrent_requested"], 4)
+        self.assertEqual(ledger["active_concurrent_limit"], 3)
+        self.assertEqual(len(ledger["events"]), 1)
+        self.assertEqual(ledger["events"][0]["kind"], "resource_pressure_backoff")
+        self.assertEqual({row["status"] for row in ledger["jobs"].values()}, {"completed"})
+
     def test_materializes_nine_suites_and_coordinator_after_complete_ledger(self) -> None:
         checkpoint_root = self.root / "checkpoints"
 

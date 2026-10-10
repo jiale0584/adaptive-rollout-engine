@@ -113,7 +113,11 @@ def prepare_task_environments(
                     sandbox_provider=provider,
                 )
                 reward = _validate_regrade_replay(job_dir)
-                if find_scored_trial(job_dir).name != task_id:
+                trial = find_scored_trial(job_dir)
+                trial_result = json.loads(
+                    (trial / "result.json").read_text(encoding="utf-8")
+                )
+                if trial_result.get("task_name") != f"swebench-pro/{task_id}":
                     raise RuntimeError("Smoke job task identity mismatch")
                 return {
                     "task_id": task_id,
@@ -183,6 +187,66 @@ def prepare_task_environments(
             "tasks": rows,
         },
     )
+    return output_path
+
+
+def admit_completed_smoke_results(
+    source_path: Path, *, swebench_root: Path, output_path: Path
+) -> Path:
+    """Admit completed smoke jobs rejected only by Harbor's randomized trial name."""
+    source_path = source_path.expanduser().resolve()
+    swebench_root = swebench_root.expanduser().resolve()
+    source = json.loads(source_path.read_text(encoding="utf-8"))
+    rows = []
+    for original in source.get("tasks") or []:
+        row = dict(original)
+        if row.get("empty_patch_verifier_status") == "completed":
+            rows.append(row)
+            continue
+        failures = row.get("failures") or []
+        if not failures or any(
+            failure.get("message") != "Smoke job task identity mismatch"
+            for failure in failures
+        ):
+            raise RuntimeError(
+                f"Smoke result has a non-identity failure: {row.get('task_id')}"
+            )
+        job_name = str(failures[-1]["job_name"])
+        job_dir = swebench_root / "jobs" / job_name
+        reward = _validate_regrade_replay(job_dir)
+        trial = find_scored_trial(job_dir)
+        trial_result = json.loads(
+            (trial / "result.json").read_text(encoding="utf-8")
+        )
+        task_id = str(row["task_id"])
+        if trial_result.get("task_name") != f"swebench-pro/{task_id}":
+            raise RuntimeError(f"Smoke result task identity mismatch: {task_id}")
+        row.update(
+            {
+                "acr_image_status": "ready",
+                "template_status": "ready",
+                "sandbox_start_status": "ready",
+                "empty_patch_verifier_status": "completed",
+                "empty_patch_reward": reward,
+                "job_name": job_name,
+                "job_dir": str(job_dir),
+                "attempt": failures[-1]["attempt"],
+                "admitted_from_existing_job": True,
+                "admission_correction": "validate task_name from trial result instead of randomized trial directory name",
+                "original_failures": failures,
+                "failures": [],
+            }
+        )
+        rows.append(row)
+    admitted = {
+        **source,
+        "schema_version": "are-task-environment-preparation-v0.2",
+        "source_result": str(source_path),
+        "source_result_sha256": hashlib.sha256(source_path.read_bytes()).hexdigest(),
+        "tasks": rows,
+    }
+    output_path = output_path.expanduser().resolve()
+    _write_json(output_path, admitted)
     return output_path
 
 
