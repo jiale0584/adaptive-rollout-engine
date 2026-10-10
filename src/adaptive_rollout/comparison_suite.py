@@ -70,6 +70,7 @@ def validate_inputs(protocol_path: Path, checkpoint_root: Path) -> dict[str, Any
         in {
             "are-algorithm-comparison-suite-v0.5",
             "are-algorithm-comparison-suite-v0.6",
+            "are-algorithm-comparison-suite-v0.7",
         },
         "Unsupported comparison protocol schema",
     )
@@ -200,8 +201,13 @@ def _unit_config(
     tasks = list(protocol["evaluation_task_ids"])
     strategy = protocol["strategies"][strategy_name]
     unit_id = f"{strategy_name}-seed-{seed}"
+    experiment_id = (
+        f"{protocol['suite_id']}-{unit_id}"
+        if protocol["schema_version"] == "are-algorithm-comparison-suite-v0.7"
+        else unit_id
+    )
     common: dict[str, Any] = {
-        "experiment_id": unit_id,
+        "experiment_id": experiment_id,
         "experiment_seed": seed,
         "replicate": seed,
         "output_dir": str(suite_dir / "results" / unit_id),
@@ -233,6 +239,8 @@ def _unit_config(
     }
     if protocol["schema_version"] == "are-algorithm-comparison-suite-v0.6":
         common["formal_protocol_revision"] = "TRACE-v0.6-post-hoc-budget-clarification"
+    elif protocol["schema_version"] == "are-algorithm-comparison-suite-v0.7":
+        common["formal_protocol_revision"] = "TRACE-v0.7-frozen-expanded-comparison"
     root_tasks = [
         {"candidate_id": f"task-{index:02d}", "task_id": task}
         for index, task in enumerate(tasks, 1)
@@ -364,7 +372,10 @@ def materialize_suite(
             f"SWE-bench evaluation task is missing: {task_id}",
         )
     estimator = _estimator(protocol, protocol_path)
-    revised = protocol["schema_version"] == "are-algorithm-comparison-suite-v0.6"
+    revised = protocol["schema_version"] in {
+        "are-algorithm-comparison-suite-v0.6",
+        "are-algorithm-comparison-suite-v0.7",
+    }
     units: list[dict[str, Any]] = []
     configs: list[dict[str, Any]] = []
     for strategy in STRATEGIES:
@@ -436,7 +447,7 @@ def materialize_suite(
         "unit_count": len(units),
         "units": units,
     }
-    if revised:
+    if protocol["schema_version"] == "are-algorithm-comparison-suite-v0.6":
         carry = protocol.get("carry_over") or {}
         source_manifest = (protocol_path.parent / carry["source_manifest"]).resolve()
         manifest["protocol_revision"] = protocol["protocol_revision"]
@@ -545,7 +556,10 @@ def validate_completion(
         not soft_overruns
         or allow_soft_cost_overrun
         or config.get("formal_protocol_revision")
-        == "TRACE-v0.6-post-hoc-budget-clarification",
+        in {
+            "TRACE-v0.6-post-hoc-budget-clarification",
+            "TRACE-v0.7-frozen-expanded-comparison",
+        },
         "Controller result contains an action reservation overrun",
     )
     reported_cost = float((result.get("cost_accounting") or {}).get("model_api_actual_usd", usage["cost_usd"]))

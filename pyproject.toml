@@ -17,6 +17,8 @@ are-evaluate-prefix-values = "adaptive_rollout.estimator:main"
 are-prepare-alibaba-images = "adaptive_rollout.alibaba_images:main"
 are-prepare-task-environments = "adaptive_rollout.task_preparation:main"
 are-comparison-suite = "adaptive_rollout.comparison_suite:main"
+are-multisuite = "adaptive_rollout.multisuite:main"
+are-expanded-experiment = "adaptive_rollout.expanded_experiment:main"
 
 [build-system]
 requires = ["hatchling"]

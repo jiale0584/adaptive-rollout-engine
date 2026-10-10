@@ -1,0 +1,207 @@
+{
+  "schema_version": "are-expanded-comparison-v0.7",
+  "status": "frozen_pre_reward",
+  "frozen_at": "2026-10-10",
+  "deadline": "2026-10-12",
+  "supersedes_for_new_data_only": "algorithm-comparison-suite-trace-v0.6.json",
+  "historical_results_preserved": true,
+  "historical_v0_6": {
+    "protocol": "algorithm-comparison-suite-trace-v0.6.json",
+    "suite_sha256": "7309f6fe23da6c11d133bf6f677198cb5df12088d4ffe7361913a4c5956c26e0",
+    "manifest_sha256": "2660a2a0640f0edf46ef55068f287d6b829aa16e38e0bfa574c1ce05ba1e8a59",
+    "summary_sha256": "2cb35e1f0e338758829146bfb9f82e01fcf284a046b02f97c7b2422f3c107b87",
+    "tasks": 3,
+    "task_strategy_seed_observations": 45,
+    "rollout_actions": 270
+  },
+  "selection_freeze": {
+    "reward_blind": true,
+    "ordered_task_ids_sha256": "822ebd27d7e1663d5e1715f73a7a188717e24bf0e04a5527261c716d98e85cff",
+    "eligible_pool_size": 635,
+    "criteria": [
+      "language family balance",
+      "repository diversity",
+      "static dependency complexity",
+      "static expected verifier cost"
+    ],
+    "prohibited_criteria": [
+      "TRACE reward",
+      "Cost-aware reward",
+      "new-task rollout reward",
+      "new-task success rate"
+    ],
+    "language_counts": {"Python": 9, "Go": 9, "JavaScript/TypeScript": 9},
+    "repository_count": 11
+  },
+  "historical_task_ids": [
+    "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+    "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24",
+    "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+  ],
+  "development_task_ids": [
+    "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+    "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+    "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+    "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59"
+  ],
+  "replicate_seeds": [20261009, 20261010, 20261011],
+  "suites": [
+    {
+      "suite_id": "v0.7-b01",
+      "evaluation_task_ids": [
+        "instance_ansible__ansible-106909db8b730480615f4a33de0eb5b710944e78-v0f01c69f1e2528b935359cfe578530722bca2c59",
+        "instance_gravitational__teleport-af5e2517de7d18406b614e413aca61c319312171-vee9b09fb20c43af7e520f57e9239bbcf46b7113d",
+        "instance_protonmail__webclients-e7f3f20c8ad86089967498632ace73c1157a9d51"
+      ]
+    },
+    {
+      "suite_id": "v0.7-b02",
+      "evaluation_task_ids": [
+        "instance_ansible__ansible-9a21e247786ebd294dafafca1105fcd770ff46c6-v67cdaa49f89b34e42b69d5b7830b3c3ad3d8803f",
+        "instance_navidrome__navidrome-b3980532237e57ab15b2b93c49d5cd5b2d050013",
+        "instance_element-hq__element-web-dae13ac8522fc6d41e64d1ac6e3174486fdcce0c-vnan"
+      ]
+    },
+    {
+      "suite_id": "v0.7-b03",
+      "evaluation_task_ids": [
+        "instance_ansible__ansible-cd473dfb2fdbc97acf3293c134b21cbbcfa89ec3-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+        "instance_flipt-io__flipt-6fe76d024ee0c50ddb09c86f4ae0bd4c208fd65f",
+        "instance_NodeBB__NodeBB-1ea9481af6125ffd6da0592ed439aa62af0bca11-vd59a5728dfc977f44533186ace531248c2917516"
+      ]
+    },
+    {
+      "suite_id": "v0.7-b04",
+      "evaluation_task_ids": [
+        "instance_internetarchive__openlibrary-6fdbbeee4c0a7e976ff3e46fb1d36f4eb110c428-v08d8e8889ec945ab821fb156c04c7d2e2810debb",
+        "instance_future-architect__vuls-030b2e03525d68d74cb749959aac2d7f3fc0effa",
+        "instance_tutao__tutanota-f3ffe17af6e8ab007e8d461355057ad237846d9d-vbc0d9ba8f0071fbe982809910959a6ff8884dbbf"
+      ]
+    },
+    {
+      "suite_id": "v0.7-b05",
+      "evaluation_task_ids": [
+        "instance_internetarchive__openlibrary-798a582540019363d14b2090755cc7b89a350788-v430f20c722405e462d9ef44dee7d34c41e76fe7a",
+        "instance_navidrome__navidrome-55730514ea59d5f1d0b8e3f8745569c29bdbf7b4",
+        "instance_protonmail__webclients-c5a2089ca2bfe9aa1d85a664b8ad87ef843a1c9c"
+      ]
+    },
+    {
+      "suite_id": "v0.7-b06",
+      "evaluation_task_ids": [
+        "instance_internetarchive__openlibrary-fdbc0d8f418333c7e575c40b661b582c301ef7ac-v13642507b4fc1f8d234172bf8129942da2c2ca26",
+        "instance_flipt-io__flipt-524f277313606f8cd29b299617d6565c01642e15",
+        "instance_element-hq__element-web-cf3c899dd1f221aa1a1f4c5a80dffc05b9c21c85-vnan"
+      ]
+    },
+    {
+      "suite_id": "v0.7-b07",
+      "evaluation_task_ids": [
+        "instance_qutebrowser__qutebrowser-8cd06741bb56cdca49f5cdc0542da97681154315-v5149fcda2a9a6fe1d35dfed1bade1444a11ef271",
+        "instance_future-architect__vuls-cc63a0eccfdd318e67c0a6edeffc7bf09b6025c0",
+        "instance_tutao__tutanota-51818218c6ae33de00cbea3a4d30daac8c34142e-vc4e41fd0029957297843cb9dec4a25c7c756f029"
+      ]
+    },
+    {
+      "suite_id": "v0.7-b08",
+      "evaluation_task_ids": [
+        "instance_qutebrowser__qutebrowser-0fc6d1109d041c69a68a896db87cf1b8c194cef7-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+        "instance_gravitational__teleport-fb0ab2b9b771377a689fd0d0374777c251e58bbf",
+        "instance_NodeBB__NodeBB-be43cd25974681c9743d424238b7536c357dc8d3-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e"
+      ]
+    },
+    {
+      "suite_id": "v0.7-b09",
+      "evaluation_task_ids": [
+        "instance_qutebrowser__qutebrowser-85b867fe8d4378c8e371f055c70452f546055854-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+        "instance_navidrome__navidrome-3982ba725883e71d4e3e618c61d5140eeb8d850a",
+        "instance_element-hq__element-web-44b98896a79ede48f5ad7ff22619a39d5f6ff03c-vnan"
+      ]
+    }
+  ],
+  "execution": {
+    "new_suite_count": 9,
+    "new_configuration_count": 135,
+    "new_task_strategy_seed_observations": 405,
+    "new_rollout_actions": 2430,
+    "combined_independent_tasks": 30,
+    "combined_task_strategy_seed_observations": 450,
+    "combined_rollout_actions": 2700,
+    "max_active_configs": 30,
+    "max_concurrent_rollouts_per_config": 2,
+    "configured_rollout_ceiling": 60,
+    "resource_pressure_policy": "reduce active configuration limit, record reason, preserve completed actions, and resume",
+    "first_batch_gate": "complete v0.7-b01 with minimal sufficient validation, then immediately admit remaining suites"
+  },
+  "shared": {
+    "model": "deepseek/deepseek-flash",
+    "sampling": {"temperature": 0.7, "max_tokens": 8192},
+    "sandbox_provider": "alibaba-e2b",
+    "verifier": "SWE-bench Pro task verifier with pristine patch replay",
+    "checkpoint_steps": [3, 7, 12],
+    "max_actions": 18,
+    "max_concurrent_rollouts": 2,
+    "max_action_retries": 1,
+    "total_budget": {"model_calls": 216, "cost_usd": 0.54, "wall_seconds": 32400, "input_tokens": 21000000, "output_tokens": 2100000, "max_output_tokens_per_call": 8192},
+    "prefix_budget": {"model_calls": 36, "cost_usd": 0.09, "wall_seconds": 5400, "input_tokens": 3000000, "output_tokens": 294912},
+    "checkpoint_action_budget": {"model_calls": 10, "cost_usd": 0.025, "wall_seconds": 1500, "input_tokens": 1000000, "output_tokens": 81920, "max_output_tokens_per_call": 8192},
+    "root_action_budget": {"model_calls": 12, "cost_usd": 0.03, "wall_seconds": 1800, "input_tokens": 1000000, "output_tokens": 98304, "max_output_tokens_per_call": 8192}
+  },
+  "two_stage": {
+    "root_budget": 6,
+    "expansion_factor": 2,
+    "checkpoint_every": 1,
+    "root_barrier": true,
+    "local_budget_rule": "m_i * expansion_factor; never transferred across roots",
+    "no_prefix_rule": "same-root pristine Root fallback",
+    "shared_prefix_accounting": "Root trajectory creation charged once; restored branches charge incremental suffix only",
+    "factual_reward_kind": "matched_terminal_factual_suffix",
+    "generated_checkpoint_reward_kind": "verified_endpoint_reward"
+  },
+  "strategies": {
+    "root_uniform": {"runtime_strategy": "root", "candidate_origin": "root", "action_budget": "shared.root_action_budget", "plan": "six root actions per task, interleaved"},
+    "fixed_branching": {"runtime_strategy": "fixed", "candidate_origin": "checkpoint", "action_budget": "shared.checkpoint_action_budget", "plan": "two branches per Step 3/7/12 checkpoint per task"},
+    "success_oriented_adaptive": {"runtime_strategy": "adaptive", "candidate_origin": "checkpoint", "action_budget": "shared.checkpoint_action_budget", "stop_on_success": false},
+    "trace_contrastive": {"runtime_strategy": "trace_contrastive", "candidate_origin": "root", "trace_two_stage": "two_stage", "root_action_budget": "shared.root_action_budget", "prefix_action_budget": "shared.checkpoint_action_budget", "objective": "unaltered TRACE Eq. 12 Root and Eq. 15 matched factual suffix contrast"},
+    "cost_aware_contrastive": {
+      "runtime_strategy": "cost_aware_contrastive",
+      "candidate_origin": "root",
+      "trace_two_stage": "two_stage",
+      "root_action_budget": "shared.root_action_budget",
+      "prefix_action_budget": "shared.checkpoint_action_budget",
+      "objective": "same TRACE utility with online budget-conditioned probability and incremental resource feasibility",
+      "contrastive_cost_model": {"checkpoint_creation_seconds": 0.0, "checkpoint_restore_seconds": 2.0, "sandbox_seconds": 1198.0, "verifier_regrade_seconds": 300.0, "shared_prefix_cost_usd": "sunk_not_recounted"}
+    }
+  },
+  "adaptive_estimator": {
+    "prior_strength": 2.0,
+    "task_allowlist": "development_task_ids",
+    "evidence_sources": [
+      {"path": "../evidence/prefix-values-sampling-004-budget-20", "role": "formal_continuation", "continuations_sha256": "5431414c95acae1ffb7d977f7de60fc0ee96680b92a27dc8cf3a51f36866bd28"},
+      {"path": "../evidence/multitask-prefix-values-002", "role": "formal_continuation", "continuations_sha256": "900f51e9ff98bd63cff4b4a0bd78b3a0e64db4d9b3b5ec23e0720ed7e45d1374"}
+    ]
+  },
+  "comparison_rules": {
+    "same_tasks_model_verifier_global_budget": true,
+    "online_visibility": "completed actions in the same run only",
+    "reward_grouping": "root ID and prefix occurrence ID; equal fingerprints never merge occurrences",
+    "unused_budget": "reported, never converted into synthetic actions or rewards",
+    "evaluation_rewards_for_tuning": "forbidden",
+    "midrun_parameter_changes": "forbidden",
+    "negative_results_and_failures": "retained"
+  },
+  "metrics": {
+    "primary_rl_proxy": "success_failure_pair_count",
+    "reward_definitions": ["matched_terminal_factual_suffix", "verified_endpoint_reward"],
+    "report_separately": true,
+    "statistics": "task-level paired deltas and task-clustered bootstrap 95% intervals over independent tasks; v0.6 and v0.7-new reported separately and combined only with provenance"
+  },
+  "budget_projection": {
+    "new_formal_hard_limits": {"model_calls": 29160, "cost_usd": 72.9, "wall_seconds": 4374000, "input_tokens": 2835000000, "output_tokens": 283500000},
+    "checkpoint_preparation_hard_limits": {"model_calls": 972, "cost_usd": 2.43, "wall_seconds": 145800},
+    "historical_v0_6_actual_model_cost_usd": 2.497627113,
+    "historical_v0_6_paid_model_cost_usd": 2.499349803,
+    "paid_model_cost_upper_bound_including_new_preparation_usd": 77.829349803,
+    "sandbox_cost": "record metered CNY estimate and invoice data separately; unavailable before execution"
+  }
+}

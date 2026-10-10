@@ -1,0 +1,466 @@
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import hashlib
+import json
+import threading
+import tomllib
+from pathlib import Path
+from typing import Any
+
+from adaptive_rollout import comparison_suite
+from adaptive_rollout.runner import prepare_checkpoints
+
+
+MASTER_SCHEMA_VERSION = "are-expanded-comparison-v0.7"
+PROTOCOL_SCHEMA_VERSION = "are-algorithm-comparison-suite-v0.7"
+COORDINATOR_SCHEMA_VERSION = "are-multisuite-coordinator-v0.7"
+ENVIRONMENT_SCHEMA_VERSION = "are-expanded-environment-preparation-v0.7"
+LEDGER_SCHEMA_VERSION = "are-expanded-checkpoint-preparation-v0.7"
+STRATEGIES = (
+    "root_uniform",
+    "fixed_branching",
+    "success_oriented_adaptive",
+    "trace_contrastive",
+    "cost_aware_contrastive",
+)
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
+def _canonical(value: Any) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
+def _hash(value: Any) -> str:
+    return hashlib.sha256(_canonical(value)).hexdigest()
+
+
+def _write_json(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(
+        json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    temporary.replace(path)
+
+
+def _suite_tasks(suite: dict[str, Any]) -> list[str]:
+    tasks = suite.get("evaluation_task_ids", suite.get("task_ids"))
+    _require(isinstance(tasks, list), "Every suite must define evaluation_task_ids")
+    return [str(task) for task in tasks]
+
+
+def load_master(master_path: Path) -> dict[str, Any]:
+    """Load and validate the frozen nine-suite expanded experiment."""
+    master_path = master_path.expanduser().resolve()
+    raw = json.loads(master_path.read_text(encoding="utf-8"))
+    _require(
+        raw.get("schema_version") == MASTER_SCHEMA_VERSION,
+        "Unsupported expanded comparison schema",
+    )
+    suites = raw.get("suites") or []
+    _require(len(suites) == 9, "Expanded comparison must contain exactly nine suites")
+    suite_ids = [str(suite.get("suite_id") or "") for suite in suites]
+    _require(all(suite_ids), "Every suite must have a non-empty suite_id")
+    _require(len(set(suite_ids)) == 9, "Suite IDs must be unique")
+
+    all_tasks: list[str] = []
+    normalized_suites = []
+    for suite in suites:
+        tasks = _suite_tasks(suite)
+        _require(
+            len(tasks) == 3 and len(set(tasks)) == 3,
+            f"Suite {suite['suite_id']} must contain exactly three unique tasks",
+        )
+        all_tasks.extend(tasks)
+        normalized_suites.append({**suite, "evaluation_task_ids": tasks})
+    _require(
+        len(all_tasks) == 27 and len(set(all_tasks)) == 27,
+        "Expanded comparison must contain exactly 27 globally unique tasks",
+    )
+
+    development = [str(task) for task in raw.get("development_task_ids") or []]
+    historical = [str(task) for task in raw.get("historical_task_ids") or []]
+    _require(development, "development_task_ids must be non-empty")
+    _require(historical, "historical_task_ids must be non-empty")
+    excluded = set(development) | set(historical)
+    _require(
+        not (set(all_tasks) & excluded),
+        "Expanded tasks must exclude historical and development task IDs",
+    )
+
+    seeds = raw.get("replicate_seeds")
+    _require(
+        isinstance(seeds, list) and len(seeds) == 3 and len(set(seeds)) == 3,
+        "Expanded comparison must define exactly three unique replicate seeds",
+    )
+    _require(
+        list((raw.get("strategies") or {}).keys()) == list(STRATEGIES),
+        "Expanded comparison must define the five frozen strategies in order",
+    )
+    shared = raw.get("shared") or {}
+    _require(
+        shared.get("max_concurrent_rollouts") == 2,
+        "shared.max_concurrent_rollouts must be 2",
+    )
+    for field in ("two_stage", "adaptive_estimator"):
+        _require(isinstance(raw.get(field), dict), f"{field} must be defined")
+    return {
+        "path": master_path,
+        "raw": {**raw, "suites": normalized_suites},
+        "suite_ids": suite_ids,
+        "task_ids": all_tasks,
+        "sha256": hashlib.sha256(master_path.read_bytes()).hexdigest(),
+    }
+
+
+def create_environment_config(
+    master_path: Path, swebench_root: Path, output_path: Path
+) -> Path:
+    loaded = load_master(master_path)
+    swebench_root = swebench_root.expanduser().resolve()
+    tasks = []
+    for task_id in loaded["task_ids"]:
+        task_path = swebench_root / "v2" / "tasks" / task_id / "task.toml"
+        _require(task_path.is_file(), f"Task configuration is missing: {task_path}")
+        task = tomllib.loads(task_path.read_text(encoding="utf-8"))
+        image = (task.get("environment") or {}).get("docker_image")
+        _require(bool(image), f"Task docker image is missing: {task_path}")
+        tasks.append({"task_id": task_id, "source_image": str(image)})
+    config = {
+        "schema_version": ENVIRONMENT_SCHEMA_VERSION,
+        "master_path": str(loaded["path"]),
+        "master_sha256": loaded["sha256"],
+        "sandbox_provider": loaded["raw"]["shared"]["sandbox_provider"],
+        "tasks": tasks,
+    }
+    output_path = output_path.expanduser().resolve()
+    _write_json(output_path, config)
+    return output_path
+
+
+def write_suite_protocols(master_path: Path, output_dir: Path) -> dict[str, Path]:
+    loaded = load_master(master_path)
+    raw = loaded["raw"]
+    output_dir = output_dir.expanduser().resolve()
+    paths: dict[str, Path] = {}
+    optional_fields = ("comparison_rules", "metrics")
+    estimator = {
+        **raw["adaptive_estimator"],
+        "evidence_sources": [
+            {
+                **source,
+                "path": str(
+                    (loaded["path"].parent / source["path"]).expanduser().resolve()
+                ),
+            }
+            for source in raw["adaptive_estimator"]["evidence_sources"]
+        ],
+    }
+    for suite in raw["suites"]:
+        protocol = {
+            "schema_version": PROTOCOL_SCHEMA_VERSION,
+            "status": "frozen_pre_reward",
+            "master_protocol_path": str(loaded["path"]),
+            "master_protocol_sha256": loaded["sha256"],
+            "suite_id": suite["suite_id"],
+            "development_task_ids": raw["development_task_ids"],
+            "evaluation_task_ids": suite["evaluation_task_ids"],
+            "replicate_seeds": raw["replicate_seeds"],
+            "formal_unit_count": 15,
+            "shared": raw["shared"],
+            "two_stage": raw["two_stage"],
+            "strategies": raw["strategies"],
+            "adaptive_estimator": estimator,
+            **{field: raw[field] for field in optional_fields if field in raw},
+        }
+        path = output_dir / f"{suite['suite_id']}.json"
+        _write_json(path, protocol)
+        paths[str(suite["suite_id"])] = path
+    return paths
+
+
+def _preparation_path(checkpoint_root: Path, suite_id: str, seed: Any, task: str) -> Path:
+    return (
+        checkpoint_root
+        / suite_id
+        / f"seed-{seed}"
+        / "checkpoints"
+        / task
+        / "preparation.json"
+    )
+
+
+def _validate_preparation(
+    path: Path, *, task_id: str, shared: dict[str, Any]
+) -> None:
+    _require(path.is_file(), f"Checkpoint preparation is missing: {path}")
+    preparation = json.loads(path.read_text(encoding="utf-8"))
+    _require(preparation.get("status") == "completed", f"Preparation is incomplete: {path}")
+    _require(preparation.get("task_id") == task_id, f"Preparation task mismatch: {path}")
+    _require(preparation.get("model") == shared["model"], f"Preparation model mismatch: {path}")
+    _require(
+        preparation.get("sampling_config") == shared["sampling"],
+        f"Preparation sampling mismatch: {path}",
+    )
+    _require(
+        preparation.get("checkpoint_steps") == shared["checkpoint_steps"],
+        f"Preparation checkpoint steps mismatch: {path}",
+    )
+    _require(
+        preparation.get("sandbox_provider") == shared["sandbox_provider"],
+        f"Preparation provider mismatch: {path}",
+    )
+    rows = preparation.get("checkpoints") or []
+    _require(
+        [row.get("step") for row in rows] == shared["checkpoint_steps"],
+        f"Preparation checkpoint inventory mismatch: {path}",
+    )
+    for row, step in zip(rows, shared["checkpoint_steps"]):
+        expected = path.parent / f"step-{step:04d}"
+        _require(
+            Path(str(row.get("path"))).expanduser().resolve() == expected.resolve()
+            and expected.is_dir(),
+            f"Prepared checkpoint path mismatch: {expected}",
+        )
+
+
+def prepare_all_checkpoints(
+    master_path: Path,
+    swebench_root: Path,
+    checkpoint_root: Path,
+    *,
+    max_concurrent: int = 2,
+    max_attempts: int = 2,
+) -> Path:
+    _require(max_concurrent > 0, "max_concurrent must be positive")
+    _require(max_attempts > 0, "max_attempts must be positive")
+    loaded = load_master(master_path)
+    raw = loaded["raw"]
+    shared = raw["shared"]
+    checkpoint_root = checkpoint_root.expanduser().resolve()
+    swebench_root = swebench_root.expanduser().resolve()
+    ledger_path = checkpoint_root / "preparation_ledger.json"
+    jobs = {
+        f"{suite['suite_id']}:seed-{seed}:{task}": {
+            "suite_id": suite["suite_id"],
+            "seed": seed,
+            "task_id": task,
+            "status": "pending",
+            "attempts": 0,
+            "preparation_path": str(
+                _preparation_path(checkpoint_root, suite["suite_id"], seed, task)
+            ),
+        }
+        for suite in raw["suites"]
+        for seed in raw["replicate_seeds"]
+        for task in suite["evaluation_task_ids"]
+    }
+    if ledger_path.exists():
+        ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+        _require(ledger.get("schema_version") == LEDGER_SCHEMA_VERSION, "Unsupported preparation ledger")
+        _require(ledger.get("master_sha256") == loaded["sha256"], "Preparation ledger belongs to another master")
+        _require(
+            ledger.get("max_attempts") == max_attempts,
+            "Preparation ledger max_attempts mismatch",
+        )
+        _require(set(ledger.get("jobs") or {}) == set(jobs), "Preparation ledger job set mismatch")
+        for job_id, expected in jobs.items():
+            entry = ledger["jobs"][job_id]
+            _require(
+                all(entry.get(key) == expected[key] for key in ("suite_id", "seed", "task_id", "preparation_path")),
+                f"Preparation ledger identity mismatch: {job_id}",
+            )
+    else:
+        ledger = {
+            "schema_version": LEDGER_SCHEMA_VERSION,
+            "master_path": str(loaded["path"]),
+            "master_sha256": loaded["sha256"],
+            "max_attempts": max_attempts,
+            "jobs": jobs,
+        }
+        _write_json(ledger_path, ledger)
+
+    lock = threading.Lock()
+
+    def persist() -> None:
+        _write_json(ledger_path, ledger)
+
+    queue = []
+    for job_id, entry in ledger["jobs"].items():
+        path = Path(entry["preparation_path"])
+        if entry.get("status") == "completed" or path.exists():
+            _validate_preparation(path, task_id=entry["task_id"], shared=shared)
+            entry["status"] = "completed"
+            continue
+        _require(
+            entry.get("status") in {"pending", "running", "failed"},
+            f"Preparation cannot be resumed safely: {job_id}",
+        )
+        _require(
+            int(entry.get("attempts", 0)) < max_attempts,
+            f"Preparation exhausted {max_attempts} attempts: {job_id}",
+        )
+        entry["status"] = "pending"
+        queue.append(job_id)
+    persist()
+
+    def run(job_id: str) -> None:
+        entry = ledger["jobs"][job_id]
+        while int(entry.get("attempts", 0)) < max_attempts:
+            with lock:
+                entry["status"] = "running"
+                entry["attempts"] = int(entry.get("attempts", 0)) + 1
+                attempt = entry["attempts"]
+                persist()
+            task_hash = hashlib.sha256(entry["task_id"].encode()).hexdigest()[:10]
+            job_name = (
+                f"expanded-{entry['suite_id']}-seed-{entry['seed']}-{task_hash}"
+                f"-attempt-{attempt}"
+            )
+            try:
+                path = prepare_checkpoints(
+                    task_id=entry["task_id"],
+                    checkpoint_steps=shared["checkpoint_steps"],
+                    model=shared["model"],
+                    job_name=job_name,
+                    swebench_root=swebench_root,
+                    out_root=Path(entry["preparation_path"]).parents[1],
+                    sampling_config=shared["sampling"],
+                    prefix_cost_usd=shared["root_action_budget"]["cost_usd"],
+                    prefix_wall_seconds=shared["root_action_budget"]["wall_seconds"],
+                    sandbox_provider=shared["sandbox_provider"],
+                )
+                expected = Path(entry["preparation_path"])
+                _require(path.expanduser().resolve() == expected.resolve(), f"Preparation output mismatch: {job_id}")
+                _validate_preparation(expected, task_id=entry["task_id"], shared=shared)
+            except Exception as error:
+                with lock:
+                    entry.update(
+                        status="failed",
+                        error_type=type(error).__name__,
+                        error=str(error),
+                    )
+                    persist()
+                if attempt == max_attempts:
+                    raise
+                continue
+            with lock:
+                entry.update(status="completed", job_name=job_name)
+                entry.pop("error_type", None)
+                entry.pop("error", None)
+                persist()
+            return
+
+    errors = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_concurrent) as executor:
+        futures = {executor.submit(run, job_id): job_id for job_id in queue}
+        for future in concurrent.futures.as_completed(futures):
+            try:
+                future.result()
+            except Exception as error:
+                errors.append((futures[future], error))
+    if errors:
+        job_id, error = errors[0]
+        raise RuntimeError(f"Checkpoint preparation failed: {job_id}: {error}") from error
+    _require(
+        all(entry.get("status") == "completed" for entry in ledger["jobs"].values()),
+        "Not all checkpoint preparations completed",
+    )
+    return ledger_path
+
+
+def materialize_expanded_experiment(
+    master_path: Path,
+    checkpoint_root: Path,
+    output_dir: Path,
+    swebench_root: Path,
+) -> Path:
+    loaded = load_master(master_path)
+    checkpoint_root = checkpoint_root.expanduser().resolve()
+    output_dir = output_dir.expanduser().resolve()
+    ledger_path = checkpoint_root / "preparation_ledger.json"
+    _require(ledger_path.is_file(), "Checkpoint preparation ledger is missing")
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    _require(ledger.get("master_sha256") == loaded["sha256"], "Preparation ledger belongs to another master")
+    _require(
+        len(ledger.get("jobs") or {}) == 81
+        and all(row.get("status") == "completed" for row in ledger["jobs"].values()),
+        "All 81 checkpoint preparations must complete before materialization",
+    )
+    shared = loaded["raw"]["shared"]
+    for row in ledger["jobs"].values():
+        _validate_preparation(
+            Path(row["preparation_path"]), task_id=row["task_id"], shared=shared
+        )
+
+    protocols = write_suite_protocols(master_path, output_dir / "protocols")
+    suites = []
+    for suite in loaded["raw"]["suites"]:
+        suite_id = str(suite["suite_id"])
+        manifest = comparison_suite.materialize_suite(
+            protocols[suite_id],
+            checkpoint_root / suite_id,
+            output_dir / "suites" / suite_id,
+            swebench_root,
+        )
+        suites.append({"suite_id": suite_id, "manifest": str(manifest.resolve())})
+    coordinator_path = output_dir / "coordinator.json"
+    _write_json(
+        coordinator_path,
+        {"schema_version": COORDINATOR_SCHEMA_VERSION, "suites": suites},
+    )
+    return coordinator_path
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Set up the v0.7 expanded comparison.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    validate = subparsers.add_parser("validate")
+    validate.add_argument("--master", type=Path, required=True)
+    environment = subparsers.add_parser("environment-config")
+    environment.add_argument("--master", type=Path, required=True)
+    environment.add_argument("--swebench-root", type=Path, required=True)
+    environment.add_argument("--output", type=Path, required=True)
+    prepare = subparsers.add_parser("prepare-checkpoints")
+    prepare.add_argument("--master", type=Path, required=True)
+    prepare.add_argument("--swebench-root", type=Path, required=True)
+    prepare.add_argument("--checkpoint-root", type=Path, required=True)
+    prepare.add_argument("--max-concurrent", type=int, default=2)
+    prepare.add_argument("--max-attempts", type=int, default=2)
+    materialize = subparsers.add_parser("materialize")
+    materialize.add_argument("--master", type=Path, required=True)
+    materialize.add_argument("--checkpoint-root", type=Path, required=True)
+    materialize.add_argument("--output", type=Path, required=True)
+    materialize.add_argument("--swebench-root", type=Path, required=True)
+    args = parser.parse_args()
+    if args.command == "validate":
+        loaded = load_master(args.master)
+        print(json.dumps({"suite_count": 9, "task_count": len(loaded["task_ids"])}))
+    elif args.command == "environment-config":
+        print(create_environment_config(args.master, args.swebench_root, args.output))
+    elif args.command == "prepare-checkpoints":
+        print(
+            prepare_all_checkpoints(
+                args.master,
+                args.swebench_root,
+                args.checkpoint_root,
+                max_concurrent=args.max_concurrent,
+                max_attempts=args.max_attempts,
+            )
+        )
+    else:
+        print(
+            materialize_expanded_experiment(
+                args.master, args.checkpoint_root, args.output, args.swebench_root
+            )
+        )
+
+
+if __name__ == "__main__":
+    main()
