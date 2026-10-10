@@ -588,19 +588,26 @@ def validate_completion(
         expected = {row["candidate_id"] for row in config["candidates"]}
         _require(all(row.get("action") in {"branch", "continue"} and row.get("candidate_id") in expected for row in observations), "Adaptive strategy emitted an invalid action distribution")
     else:
+        root_budget = int(config["trace_two_stage"]["root_budget"])
+        expansion_factor = int(config["trace_two_stage"]["expansion_factor"])
+        expansion_budget = root_budget * expansion_factor
+        roots_per_task = root_budget // len(tasks)
+        expansions_per_task = expansion_budget // len(tasks)
+        _require(root_budget % len(tasks) == 0, "Two-stage TRACE root budget must be balanced across tasks")
+        _require(expansion_budget % len(tasks) == 0, "Two-stage TRACE expansion budget must be balanced across tasks")
         stages = [row.get("trace_stage") for row in observations]
-        _require(stages.count("root") == 6, "Two-stage TRACE must complete six root actions")
-        _require(sum(stage in {"prefix", "fallback_root"} for stage in stages) == 12, "Two-stage TRACE must complete twelve expansion actions")
+        _require(stages.count("root") == root_budget, "Two-stage TRACE has an invalid root action count")
+        _require(sum(stage in {"prefix", "fallback_root"} for stage in stages) == expansion_budget, "Two-stage TRACE has an invalid expansion action count")
         for task in tasks:
             task_rows = [row for row in observations if row.get("task_id") == task]
             _require(
-                sum(row.get("trace_stage") == "root" for row in task_rows) == 2
+                sum(row.get("trace_stage") == "root" for row in task_rows) == roots_per_task
                 and sum(
                     row.get("trace_stage") in {"prefix", "fallback_root"}
                     for row in task_rows
                 )
-                == 4,
-                "Two-stage TRACE must complete two roots and four expansions per task",
+                == expansions_per_task,
+                "Two-stage TRACE has an invalid per-task action distribution",
             )
     return result
 

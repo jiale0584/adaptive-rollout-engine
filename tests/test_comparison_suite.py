@@ -342,6 +342,39 @@ class ComparisonSuiteTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "non-cost"):
                 validate_completion(result_path, config)
 
+    def test_validates_reduced_two_task_trace_distribution(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            suite = Path(temporary) / "suite"
+            manifest_path = materialize_suite(
+                PROTOCOL, self.checkpoints, suite, self.swebench_root
+            )
+            units = json.loads(manifest_path.read_text())["units"]
+            unit = next(row for row in units if "trace_contrastive" in row["suite_unit_id"])
+            config = json.loads(Path(unit["config_path"]).read_text())
+            result = completed_result(config)
+            config["root_tasks"] = config["root_tasks"][:2]
+            config["max_actions"] = 12
+            config["trace_two_stage"]["root_budget"] = 4
+
+            result["completed_actions"] = 12
+            result["observations"] = []
+            for trace_stage, repeats in (("root", 2), ("prefix", 4)):
+                for task in config["root_tasks"]:
+                    result["observations"].extend(
+                        {
+                            "task_id": task["task_id"],
+                            "candidate_id": task["candidate_id"],
+                            "action": "root" if trace_stage == "root" else "branch",
+                            "trace_stage": trace_stage,
+                            "reservation_overrun": {},
+                        }
+                        for _ in range(repeats)
+                    )
+            result_path = self.root / "reduced-trace.json"
+            result_path.write_text(json.dumps(result))
+
+            validate_completion(result_path, config)
+
     def test_actual_usage_cannot_be_hidden_by_clamped_remaining_budget(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             suite = Path(temporary) / "suite"
