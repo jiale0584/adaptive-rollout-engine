@@ -1,0 +1,103 @@
+{
+  "schema_version": "are-algorithm-comparison-suite-v0.6",
+  "status": "post_hoc_revision_for_continuation",
+  "protocol_revised_at": "2026-10-10",
+  "supersedes": "algorithm-comparison-suite-trace-v0.5.json",
+  "historical_protocol_preserved": true,
+  "protocol_revision": {
+    "nature": "post_hoc_budget_semantics_clarification",
+    "algorithm_parameters_changed": false,
+    "action_budget_parameters_changed": false,
+    "action_cost_usd": "soft stop target; one completed provider request may exceed it and is fully settled",
+    "hard_unit_limits": ["model_calls", "cost_usd", "wall_seconds", "input_tokens", "output_tokens"],
+    "other_action_overruns": "forbidden",
+    "comparison_label": "TRACE v0.6 revised continuation; not the frozen TRACE v0.5 experiment"
+  },
+  "carry_over": {
+    "source_manifest": "../runs/formal-comparison-trace-v0.5/materialization_manifest.json",
+    "source_manifest_sha256": "b37029946d1d531d70923737c51be28adb5937eabb9d97a9e65d0242a1e67013",
+    "source_suite_sha256": "d70cca721ed3562c999e3555cefd9dd3167f1274f608103cf01117379e83d393",
+    "results": {
+      "root_uniform-seed-20261009": "8322e5b2ca4d3994ce62fc24b60c61093f27801e09ff4aaad7a8d6b3aed68284",
+      "root_uniform-seed-20261010": "9a2509fe3c638ad1c7032376135282363d5dcef2a8eba2caeef4b9ca08bab1f9",
+      "root_uniform-seed-20261011": "825eac344b544003f3446d307f73bd200d6ab225af28844c8f41251ba6a36e75",
+      "fixed_branching-seed-20261009": "55727b8ee0014cbce223a95c50f97bd3a791159fe14f8aa95dc84827ace673fb",
+      "fixed_branching-seed-20261010": "59bfe19a4029f6cbe6c6bbe65ca27f7dfc7493ef9bc5a9561810b71272668cb1"
+    }
+  },
+  "development_task_ids": [
+    "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+    "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+    "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+    "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59"
+  ],
+  "evaluation_task_ids": [
+    "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+    "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24",
+    "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+  ],
+  "replicate_seeds": [20261009, 20261010, 20261011],
+  "formal_unit_count": 15,
+  "shared": {
+    "model": "deepseek/deepseek-flash",
+    "sampling": {"temperature": 0.7, "max_tokens": 8192},
+    "sandbox_provider": "alibaba-e2b",
+    "verifier": "SWE-bench Pro task verifier with pristine patch replay",
+    "checkpoint_steps": [3, 7, 12],
+    "max_actions": 18,
+    "max_concurrent_rollouts": 2,
+    "max_action_retries": 1,
+    "total_budget": {"model_calls": 216, "cost_usd": 0.54, "wall_seconds": 32400, "input_tokens": 21000000, "output_tokens": 2100000, "max_output_tokens_per_call": 8192},
+    "prefix_budget": {"model_calls": 36, "cost_usd": 0.09, "wall_seconds": 5400, "input_tokens": 3000000, "output_tokens": 294912},
+    "checkpoint_action_budget": {"model_calls": 10, "cost_usd": 0.025, "wall_seconds": 1500, "input_tokens": 1000000, "output_tokens": 81920, "max_output_tokens_per_call": 8192},
+    "root_action_budget": {"model_calls": 12, "cost_usd": 0.03, "wall_seconds": 1800, "input_tokens": 1000000, "output_tokens": 98304, "max_output_tokens_per_call": 8192}
+  },
+  "two_stage": {
+    "root_budget": 6,
+    "expansion_factor": 2,
+    "checkpoint_every": 1,
+    "root_barrier": true,
+    "local_budget_rule": "m_i * expansion_factor; never transferred across roots",
+    "no_prefix_rule": "same-root pristine Root fallback",
+    "shared_prefix_accounting": "Root trajectory creation charged once; restored branches charge incremental suffix only",
+    "factual_reward_kind": "matched_terminal_factual_suffix",
+    "generated_checkpoint_reward_kind": "verified_endpoint_reward"
+  },
+  "strategies": {
+    "root_uniform": {"runtime_strategy": "root", "candidate_origin": "root", "action_budget": "shared.root_action_budget", "plan": "six root actions per task, interleaved"},
+    "fixed_branching": {"runtime_strategy": "fixed", "candidate_origin": "checkpoint", "action_budget": "shared.checkpoint_action_budget", "plan": "two branches per Step 3/7/12 checkpoint per task"},
+    "success_oriented_adaptive": {"runtime_strategy": "adaptive", "candidate_origin": "checkpoint", "action_budget": "shared.checkpoint_action_budget", "stop_on_success": false},
+    "trace_contrastive": {"runtime_strategy": "trace_contrastive", "candidate_origin": "root", "trace_two_stage": "two_stage", "root_action_budget": "shared.root_action_budget", "prefix_action_budget": "shared.checkpoint_action_budget", "objective": "unaltered TRACE Eq. 12 Root and Eq. 15 matched factual suffix contrast"},
+    "cost_aware_contrastive": {
+      "runtime_strategy": "cost_aware_contrastive",
+      "candidate_origin": "root",
+      "trace_two_stage": "two_stage",
+      "root_action_budget": "shared.root_action_budget",
+      "prefix_action_budget": "shared.checkpoint_action_budget",
+      "objective": "same TRACE utility with online budget-conditioned probability and incremental resource feasibility",
+      "contrastive_cost_model": {"checkpoint_creation_seconds": 0.0, "checkpoint_restore_seconds": 2.0, "sandbox_seconds": 1198.0, "verifier_regrade_seconds": 300.0, "shared_prefix_cost_usd": "sunk_not_recounted"}
+    }
+  },
+  "adaptive_estimator": {
+    "prior_strength": 2.0,
+    "task_allowlist": "development_task_ids",
+    "evidence_sources": [
+      {"path": "../evidence/prefix-values-sampling-004-budget-20", "role": "formal_continuation", "continuations_sha256": "5431414c95acae1ffb7d977f7de60fc0ee96680b92a27dc8cf3a51f36866bd28"},
+      {"path": "../evidence/multitask-prefix-values-002", "role": "formal_continuation", "continuations_sha256": "900f51e9ff98bd63cff4b4a0bd78b3a0e64db4d9b3b5ec23e0720ed7e45d1374"}
+    ]
+  },
+  "comparison_rules": {
+    "same_tasks_model_verifier_global_budget": true,
+    "online_visibility": "completed actions in the same run only",
+    "reward_grouping": "root ID and prefix occurrence ID; equal fingerprints never merge occurrences",
+    "unused_budget": "reported, never converted into synthetic actions or rewards",
+    "evaluation_rewards_for_tuning": "forbidden",
+    "held_out_status": "evaluation tasks have not been used for estimator fitting or policy tuning"
+  },
+  "metrics": {
+    "primary_rl_proxy": "success_failure_pair_count",
+    "reward_definitions": ["matched_terminal_factual_suffix", "verified_endpoint_reward"],
+    "report_separately": true,
+    "statistics": "task-level paired deltas and task-clustered bootstrap 95% intervals; three tasks are exploratory"
+  }
+}

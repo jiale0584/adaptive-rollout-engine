@@ -8,6 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from adaptive_rollout.comparison_suite import (
+    audit_usage,
+    initialize_revised_ledger,
     materialize_suite,
     run_suite,
     validate_completion,
@@ -313,6 +315,89 @@ class ComparisonSuiteTest(unittest.TestCase):
                 ledger["units"][unit["suite_unit_id"]]["status"],
                 "failed_validation",
             )
+
+    def test_cost_tail_is_soft_only_under_revised_protocol(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            suite = Path(temporary) / "suite"
+            manifest_path = materialize_suite(
+                PROTOCOL, self.checkpoints, suite, self.swebench_root
+            )
+            unit = json.loads(manifest_path.read_text())["units"][0]
+            config = json.loads(Path(unit["config_path"]).read_text())
+            result = completed_result(config)
+            result["observations"][0]["reservation_overrun"] = {"cost_usd": 0.001}
+            result_path = self.root / "cost-tail.json"
+            result_path.write_text(json.dumps(result))
+            with self.assertRaisesRegex(ValueError, "action reservation overrun"):
+                validate_completion(result_path, config)
+            config["formal_protocol_revision"] = (
+                "TRACE-v0.6-post-hoc-budget-clarification"
+            )
+            validate_completion(result_path, config)
+
+            result["observations"][0]["reservation_overrun"] = {"model_calls": 1}
+            result_path.write_text(json.dumps(result))
+            with self.assertRaisesRegex(ValueError, "non-cost"):
+                validate_completion(result_path, config)
+
+    def test_actual_usage_cannot_be_hidden_by_clamped_remaining_budget(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            suite = Path(temporary) / "suite"
+            manifest_path = materialize_suite(
+                PROTOCOL, self.checkpoints, suite, self.swebench_root
+            )
+            unit = json.loads(manifest_path.read_text())["units"][0]
+            config = json.loads(Path(unit["config_path"]).read_text())
+            result = completed_result(config)
+            for row in result["observations"]:
+                row["incremental_cost_usd"] = 0.04
+            result["remaining_budget"]["cost_usd"] = 0.0
+            result["cost_accounting"] = {"model_api_actual_usd": 0.72}
+            result_path = self.root / "hidden-overrun.json"
+            result_path.write_text(json.dumps(result))
+            with self.assertRaisesRegex(ValueError, "hard unit cost_usd"):
+                validate_completion(result_path, config)
+
+    def test_reaudits_five_historical_results_from_raw_usage(self) -> None:
+        historical = ROOT / "runs" / "formal-comparison-trace-v0.5"
+        if not historical.exists():
+            self.skipTest("Local formal artifacts are not present")
+        manifest = json.loads((historical / "materialization_manifest.json").read_text())
+        units = {row["suite_unit_id"]: row for row in manifest["units"]}
+        expected_hashes = {
+            "root_uniform-seed-20261009": "8322e5b2ca4d3994ce62fc24b60c61093f27801e09ff4aaad7a8d6b3aed68284",
+            "root_uniform-seed-20261010": "9a2509fe3c638ad1c7032376135282363d5dcef2a8eba2caeef4b9ca08bab1f9",
+            "root_uniform-seed-20261011": "825eac344b544003f3446d307f73bd200d6ab225af28844c8f41251ba6a36e75",
+            "fixed_branching-seed-20261009": "55727b8ee0014cbce223a95c50f97bd3a791159fe14f8aa95dc84827ace673fb",
+            "fixed_branching-seed-20261010": "59bfe19a4029f6cbe6c6bbe65ca27f7dfc7493ef9bc5a9561810b71272668cb1",
+        }
+        totals = {key: 0.0 for key in ("model_calls", "cost_usd", "wall_seconds", "input_tokens", "output_tokens")}
+        for unit_id, expected_hash in expected_hashes.items():
+            unit = units[unit_id]
+            result_path = Path(unit["output_dir"]) / "controller_run.json"
+            self.assertEqual(hashlib.sha256(result_path.read_bytes()).hexdigest(), expected_hash)
+            config = json.loads(Path(unit["config_path"]).read_text())
+            result = validate_completion(
+                result_path, config, allow_soft_cost_overrun=True
+            )
+            usage = audit_usage(result)
+            for key in totals:
+                self.assertLessEqual(usage[key], config["total_budget"][key])
+                totals[key] += usage[key]
+        self.assertEqual(totals["model_calls"], 1078)
+        self.assertAlmostEqual(totals["cost_usd"], 0.80765367)
+        self.assertEqual(totals["input_tokens"], 18313360)
+        self.assertEqual(totals["output_tokens"], 709182)
+        self.assertAlmostEqual(totals["wall_seconds"], 19865.993225997896)
+
+    def test_recovery_rejects_non_revised_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            suite = Path(temporary) / "suite"
+            manifest_path = materialize_suite(
+                PROTOCOL, self.checkpoints, suite, self.swebench_root
+            )
+            with self.assertRaisesRegex(ValueError, "revised materialization"):
+                initialize_revised_ledger(manifest_path)
 
 
 if __name__ == "__main__":

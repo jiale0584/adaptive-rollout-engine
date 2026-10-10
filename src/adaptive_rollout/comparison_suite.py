@@ -13,8 +13,11 @@ from adaptive_rollout.checkpoint import load_checkpoint
 
 
 SUITE_SCHEMA_VERSION = "are-comparison-suite-materialization-v0.1"
+REVISED_SUITE_SCHEMA_VERSION = "are-comparison-suite-materialization-v0.2"
 LEDGER_SCHEMA_VERSION = "are-comparison-suite-ledger-v0.1"
+REVISED_LEDGER_SCHEMA_VERSION = "are-comparison-suite-ledger-v0.2"
 SUMMARY_SCHEMA_VERSION = "are-comparison-suite-summary-v0.1"
+REVISED_SUMMARY_SCHEMA_VERSION = "are-comparison-suite-summary-v0.2"
 STRATEGIES = (
     "root_uniform",
     "fixed_branching",
@@ -23,6 +26,13 @@ STRATEGIES = (
     "cost_aware_contrastive",
 )
 GLOBAL_BUDGET = {"model_calls": 3240, "cost_usd": 8.10, "wall_seconds": 486000.0}
+HARD_BUDGET_KEYS = (
+    "model_calls",
+    "cost_usd",
+    "wall_seconds",
+    "input_tokens",
+    "output_tokens",
+)
 
 
 def _canonical(value: Any) -> bytes:
@@ -55,7 +65,11 @@ def validate_inputs(protocol_path: Path, checkpoint_root: Path) -> dict[str, Any
     checkpoint_root = checkpoint_root.expanduser().resolve()
     protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
     _require(
-        protocol.get("schema_version") == "are-algorithm-comparison-suite-v0.5",
+        protocol.get("schema_version")
+        in {
+            "are-algorithm-comparison-suite-v0.5",
+            "are-algorithm-comparison-suite-v0.6",
+        },
         "Unsupported comparison protocol schema",
     )
     seeds = protocol.get("replicate_seeds")
@@ -216,6 +230,8 @@ def _unit_config(
             ],
         },
     }
+    if protocol["schema_version"] == "are-algorithm-comparison-suite-v0.6":
+        common["formal_protocol_revision"] = "TRACE-v0.6-post-hoc-budget-clarification"
     root_tasks = [
         {"candidate_id": f"task-{index:02d}", "task_id": task}
         for index, task in enumerate(tasks, 1)
@@ -347,6 +363,7 @@ def materialize_suite(
             f"SWE-bench evaluation task is missing: {task_id}",
         )
     estimator = _estimator(protocol, protocol_path)
+    revised = protocol["schema_version"] == "are-algorithm-comparison-suite-v0.6"
     units: list[dict[str, Any]] = []
     configs: list[dict[str, Any]] = []
     for strategy in STRATEGIES:
@@ -391,24 +408,41 @@ def materialize_suite(
                 "unit_spec_sha256": config["unit_spec_sha256"],
                 "output_dir": config["output_dir"],
                 "unit_budget": {
-                    key: config["total_budget"][key] for key in GLOBAL_BUDGET
+                    key: config["total_budget"][key]
+                    for key in (HARD_BUDGET_KEYS if revised else GLOBAL_BUDGET)
                 },
             }
         )
     extras = set(config_dir.glob("*.json")) - expected_paths
     _require(not extras, f"Suite config directory contains unexpected configs: {sorted(str(path) for path in extras)}")
+    global_budget = dict(GLOBAL_BUDGET)
+    if revised:
+        global_budget.update(
+            {
+                key: float(protocol["shared"]["total_budget"][key]) * len(configs)
+                for key in ("input_tokens", "output_tokens")
+            }
+        )
     manifest = {
-        "schema_version": SUITE_SCHEMA_VERSION,
+        "schema_version": REVISED_SUITE_SCHEMA_VERSION if revised else SUITE_SCHEMA_VERSION,
         "suite_sha256": suite_sha256,
         "protocol_path": str(protocol_path),
         "protocol_sha256": inventory["protocol_sha256"],
         "checkpoint_inventory_sha256": inventory["checkpoint_inventory_sha256"],
         "checkpoint_inventory": inventory,
         "estimator": estimator.to_dict(),
-        "global_budget": GLOBAL_BUDGET,
+        "global_budget": global_budget,
         "unit_count": len(units),
         "units": units,
     }
+    if revised:
+        carry = protocol.get("carry_over") or {}
+        source_manifest = (protocol_path.parent / carry["source_manifest"]).resolve()
+        manifest["protocol_revision"] = protocol["protocol_revision"]
+        manifest["carry_over"] = {
+            **carry,
+            "source_manifest": str(source_manifest),
+        }
     manifest_path = output_dir / "materialization_manifest.json"
     _write_json(manifest_path, manifest)
     return manifest_path
@@ -424,7 +458,58 @@ def _load_config(unit: dict[str, Any], suite_sha256: str) -> dict[str, Any]:
     return config
 
 
-def validate_completion(result_path: Path, config: dict[str, Any]) -> dict[str, Any]:
+def audit_usage(result: dict[str, Any]) -> dict[str, float]:
+    """Reconstruct charged usage without trusting clamped remaining-budget fields."""
+    usage = {key: 0.0 for key in HARD_BUDGET_KEYS}
+    if result.get("shared_prefix_accounting") == "charged_here":
+        prefix = result.get("shared_prefix_usage") or {}
+        for key in HARD_BUDGET_KEYS:
+            usage[key] += float(prefix.get(key) or 0.0)
+    for observation in result.get("observations") or []:
+        tokens = observation.get("incremental_tokens") or {}
+        timing = observation.get("timing") or {}
+        usage["model_calls"] += float(observation.get("incremental_calls") or 0.0)
+        usage["cost_usd"] += float(observation.get("incremental_cost_usd") or 0.0)
+        usage["input_tokens"] += float(tokens.get("input_tokens") or 0.0)
+        usage["output_tokens"] += float(tokens.get("output_tokens") or 0.0)
+        usage["wall_seconds"] += (
+            float(timing.get("rollout_wall_seconds") or 0.0)
+            + float(timing.get("regrade_wall_seconds") or 0.0)
+            + float(observation.get("retry_wall_seconds") or 0.0)
+        )
+    for decision in result.get("decisions") or []:
+        if decision.get("status") != "failed":
+            continue
+        settled = decision.get("settled_usage") or {}
+        for key in HARD_BUDGET_KEYS:
+            usage[key] += float(settled.get(key) or 0.0)
+    return usage
+
+
+def _soft_cost_overruns(result: dict[str, Any]) -> list[dict[str, Any]]:
+    overruns = []
+    for observation in result.get("observations") or []:
+        overrun = observation.get("reservation_overrun") or {}
+        _require(
+            set(overrun) <= {"cost_usd"},
+            "Controller result contains a non-cost action reservation overrun",
+        )
+        if overrun:
+            overruns.append(
+                {
+                    "decision_index": observation.get("decision_index"),
+                    "cost_usd": float(overrun["cost_usd"]),
+                }
+            )
+    return overruns
+
+
+def validate_completion(
+    result_path: Path,
+    config: dict[str, Any],
+    *,
+    allow_soft_cost_overrun: bool = False,
+) -> dict[str, Any]:
     result_path = result_path.expanduser().resolve()
     result = json.loads(result_path.read_text(encoding="utf-8"))
     schema = result.get("schema_version")
@@ -445,13 +530,25 @@ def validate_completion(result_path: Path, config: dict[str, Any]) -> dict[str, 
     _require(len(observations) == 18, "Controller result must contain exactly 18 observations")
     tasks = set(config.get("root_tasks") and [row["task_id"] for row in config["root_tasks"]] or [row["task_id"] for row in config["candidates"]])
     _require({row.get("task_id") for row in observations} == tasks and len(tasks) == 3, "Controller result does not cover all three evaluation tasks")
-    remaining = result.get("remaining_budget") or {}
     initial = result.get("initial_total_budget") or {}
-    for key in GLOBAL_BUDGET:
+    for key in HARD_BUDGET_KEYS:
         _require(float(initial.get(key, -1)) == float(config["total_budget"][key]), f"Controller result initial {key} mismatch")
-        _require(float(remaining.get(key, -1)) >= -1e-12, f"Controller result has negative remaining {key}")
-        _require(float(remaining[key]) <= float(initial[key]) + 1e-12, f"Controller result remaining {key} exceeds its initial budget")
-    _require(all(not row.get("reservation_overrun") for row in observations), "Controller result contains an action reservation overrun")
+    usage = audit_usage(result)
+    for key in HARD_BUDGET_KEYS:
+        _require(
+            usage[key] <= float(config["total_budget"][key]) + 1e-12,
+            f"Controller result exceeded hard unit {key} budget",
+        )
+    soft_overruns = _soft_cost_overruns(result)
+    _require(
+        not soft_overruns
+        or allow_soft_cost_overrun
+        or config.get("formal_protocol_revision")
+        == "TRACE-v0.6-post-hoc-budget-clarification",
+        "Controller result contains an action reservation overrun",
+    )
+    reported_cost = float((result.get("cost_accounting") or {}).get("model_api_actual_usd", usage["cost_usd"]))
+    _require(abs(reported_cost - usage["cost_usd"]) <= 1e-9, "Controller result actual model cost is inconsistent")
 
     if config["strategy"] == "root":
         _require(all(row.get("action") == "root" for row in observations), "Root strategy emitted a non-root action")
@@ -482,21 +579,108 @@ def validate_completion(result_path: Path, config: dict[str, Any]) -> dict[str, 
 
 
 def _usage(result: dict[str, Any]) -> dict[str, float]:
-    initial = result["initial_total_budget"]
-    remaining = result["remaining_budget"]
-    return {
-        "model_calls": float(initial["model_calls"]) - float(remaining["model_calls"]),
-        "cost_usd": float(initial["cost_usd"]) - float(remaining["cost_usd"]),
-        "wall_seconds": float(initial["wall_seconds"]) - float(remaining["wall_seconds"]),
+    return audit_usage(result)
+
+
+def _execution_spec(config: dict[str, Any]) -> dict[str, Any]:
+    ignored = {
+        "output_dir",
+        "suite_sha256",
+        "suite_unit_id",
+        "unit_spec_sha256",
+        "checkpoint_inventory_provenance",
+        "checkpoint_inventory_sha256",
+        "formal_protocol_revision",
     }
+    return {key: value for key, value in config.items() if key not in ignored}
+
+
+def _admit_carry_over(manifest: dict[str, Any], ledger: dict[str, Any]) -> None:
+    carry = manifest.get("carry_over") or {}
+    expected_results = carry.get("results") or {}
+    if not expected_results:
+        return
+    source_path = Path(carry["source_manifest"])
+    _require(_file_hash(source_path) == carry["source_manifest_sha256"], "Carry-over source manifest hash mismatch")
+    source = json.loads(source_path.read_text(encoding="utf-8"))
+    _require(source.get("suite_sha256") == carry["source_suite_sha256"], "Carry-over source suite mismatch")
+    source_inventory = dict(source["checkpoint_inventory"])
+    target_inventory = dict(manifest["checkpoint_inventory"])
+    for inventory in (source_inventory, target_inventory):
+        inventory.pop("protocol_sha256", None)
+        inventory.pop("checkpoint_inventory_sha256", None)
+    _require(source_inventory == target_inventory, "Carry-over checkpoint inventory content mismatch")
+    source_units = {unit["suite_unit_id"]: unit for unit in source["units"]}
+    target_units = {unit["suite_unit_id"]: unit for unit in manifest["units"]}
+    for unit_id, expected_hash in expected_results.items():
+        source_unit = source_units[unit_id]
+        target_unit = target_units[unit_id]
+        source_config = _load_config(source_unit, source["suite_sha256"])
+        target_config = _load_config(target_unit, manifest["suite_sha256"])
+        _require(_execution_spec(source_config) == _execution_spec(target_config), f"Carry-over execution spec mismatch: {unit_id}")
+        result_path = Path(source_unit["output_dir"]) / "controller_run.json"
+        _require(_file_hash(result_path) == expected_hash, f"Carry-over result hash mismatch: {unit_id}")
+        result = validate_completion(
+            result_path, source_config, allow_soft_cost_overrun=True
+        )
+        ledger["units"][unit_id] = {
+            "status": "carried",
+            "result_path": str(result_path),
+            "usage": _usage(result),
+            "soft_action_cost_overruns": _soft_cost_overruns(result),
+            "provenance": {
+                "source_suite_sha256": source["suite_sha256"],
+                "source_manifest": str(source_path),
+                "source_manifest_sha256": carry["source_manifest_sha256"],
+                "source_config": source_unit["config_path"],
+                "source_config_sha256": source_unit["config_sha256"],
+                "source_unit_spec_sha256": source_unit["unit_spec_sha256"],
+                "source_result_sha256": expected_hash,
+                "compatibility_spec_sha256": _hash(_execution_spec(source_config)),
+            },
+        }
+
+
+def initialize_revised_ledger(manifest_path: Path) -> Path:
+    """Create the independent v0.6 ledger and admit only hash-pinned results."""
+    manifest_path = manifest_path.expanduser().resolve()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    _require(
+        manifest.get("schema_version") == REVISED_SUITE_SCHEMA_VERSION,
+        "Recovery requires a revised materialization manifest",
+    )
+    ledger_path = manifest_path.parent / "execution_ledger.json"
+    _require(not ledger_path.exists(), f"Execution ledger already exists: {ledger_path}")
+    ledger = {
+        "schema_version": REVISED_LEDGER_SCHEMA_VERSION,
+        "suite_sha256": manifest["suite_sha256"],
+        "global_budget": manifest["global_budget"],
+        "units": {
+            unit["suite_unit_id"]: {"status": "pending"}
+            for unit in manifest["units"]
+        },
+    }
+    _admit_carry_over(manifest, ledger)
+    _require(
+        sum(entry.get("status") == "carried" for entry in ledger["units"].values())
+        == len((manifest.get("carry_over") or {}).get("results") or {}),
+        "Not all declared carry-over results were admitted",
+    )
+    _write_json(ledger_path, ledger)
+    return ledger_path
 
 
 def run_suite(manifest_path: Path, *, controller_command: str = "are-run-controller") -> Path:
     manifest_path = manifest_path.expanduser().resolve()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    _require(manifest.get("schema_version") == SUITE_SCHEMA_VERSION, "Unsupported materialization manifest")
+    revised = manifest.get("schema_version") == REVISED_SUITE_SCHEMA_VERSION
+    _require(revised or manifest.get("schema_version") == SUITE_SCHEMA_VERSION, "Unsupported materialization manifest")
     _require(manifest.get("unit_count") == 15 and len(manifest.get("units") or []) == 15, "Materialized suite must contain exactly 15 units")
-    _require(manifest.get("global_budget") == GLOBAL_BUDGET, "Materialized suite global budget does not match the frozen 15-unit cap")
+    expected_global = dict(GLOBAL_BUDGET)
+    if revised:
+        first_config = json.loads(Path(manifest["units"][0]["config_path"]).read_text(encoding="utf-8"))
+        expected_global.update({key: float(first_config["total_budget"][key]) * 15 for key in ("input_tokens", "output_tokens")})
+    _require(manifest.get("global_budget") == expected_global, "Materialized suite global budget does not match the frozen 15-unit cap")
     _require(
         len({unit.get("suite_unit_id") for unit in manifest["units"]}) == 15,
         "Materialized suite unit IDs must be unique",
@@ -506,19 +690,24 @@ def run_suite(manifest_path: Path, *, controller_command: str = "are-run-control
     ledger_path = suite_dir / "execution_ledger.json"
     if ledger_path.exists():
         ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
-        _require(ledger.get("schema_version") == LEDGER_SCHEMA_VERSION, "Unsupported execution ledger")
+        expected_ledger_schema = REVISED_LEDGER_SCHEMA_VERSION if revised else LEDGER_SCHEMA_VERSION
+        _require(ledger.get("schema_version") == expected_ledger_schema, "Unsupported execution ledger")
         _require(ledger.get("suite_sha256") == suite_sha256, "Execution ledger belongs to another suite")
     else:
-        ledger = {
-            "schema_version": LEDGER_SCHEMA_VERSION,
-            "suite_sha256": suite_sha256,
-            "global_budget": manifest["global_budget"],
-            "units": {unit["suite_unit_id"]: {"status": "pending"} for unit in manifest["units"]},
-        }
-        _write_json(ledger_path, ledger)
+        if revised:
+            initialize_revised_ledger(manifest_path)
+            ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+        else:
+            ledger = {
+                "schema_version": LEDGER_SCHEMA_VERSION,
+                "suite_sha256": suite_sha256,
+                "global_budget": manifest["global_budget"],
+                "units": {unit["suite_unit_id"]: {"status": "pending"} for unit in manifest["units"]},
+            }
+            _write_json(ledger_path, ledger)
 
-    actual = {key: 0.0 for key in GLOBAL_BUDGET}
-    reserved = {key: 0.0 for key in GLOBAL_BUDGET}
+    actual = {key: 0.0 for key in manifest["global_budget"]}
+    reserved = {key: 0.0 for key in manifest["global_budget"]}
     prepared: list[tuple[dict[str, Any], dict[str, Any], Path]] = []
     for unit in manifest["units"]:
         config = _load_config(unit, suite_sha256)
@@ -532,9 +721,27 @@ def run_suite(manifest_path: Path, *, controller_command: str = "are-run-control
                 _write_json(ledger_path, ledger)
                 raise
             entry.update({"status": "completed", "result_path": str(final_path), "usage": _usage(result)})
-        if entry.get("status") == "completed":
-            _require(final_path.exists(), f"Ledger completion has no final result: {final_path}")
-            result = validate_completion(final_path, config)
+        if entry.get("status") in {"completed", "carried"}:
+            entry_result_path = Path(entry.get("result_path") or final_path)
+            _require(entry_result_path.exists(), f"Ledger completion has no final result: {entry_result_path}")
+            if entry.get("status") == "carried":
+                provenance = entry["provenance"]
+                source_manifest = Path(provenance["source_manifest"])
+                source_config = Path(provenance["source_config"])
+                _require(
+                    _file_hash(source_manifest) == provenance["source_manifest_sha256"],
+                    f"Carry-over source manifest hash mismatch: {unit['suite_unit_id']}",
+                )
+                _require(
+                    _hash(json.loads(source_config.read_text(encoding="utf-8")))
+                    == provenance["source_config_sha256"],
+                    f"Carry-over source config hash mismatch: {unit['suite_unit_id']}",
+                )
+                expected_hash = entry["provenance"]["source_result_sha256"]
+                _require(_file_hash(entry_result_path) == expected_hash, f"Carry-over result hash mismatch: {unit['suite_unit_id']}")
+                result = json.loads(entry_result_path.read_text(encoding="utf-8"))
+            else:
+                result = validate_completion(entry_result_path, config)
             entry["usage"] = _usage(result)
             for key in actual:
                 actual[key] += float(entry["usage"][key])
@@ -548,7 +755,7 @@ def run_suite(manifest_path: Path, *, controller_command: str = "are-run-control
 
     for unit, config, final_path in prepared:
         entry = ledger["units"][unit["suite_unit_id"]]
-        if entry["status"] == "completed":
+        if entry["status"] in {"completed", "carried"}:
             continue
         if entry["status"] == "pending":
             for key, cap in manifest["global_budget"].items():
@@ -582,15 +789,15 @@ def run_suite(manifest_path: Path, *, controller_command: str = "are-run-control
         _write_json(ledger_path, ledger)
 
     results = []
-    totals = {key: 0.0 for key in GLOBAL_BUDGET}
+    totals = {key: 0.0 for key in manifest["global_budget"]}
     for unit in manifest["units"]:
         entry = ledger["units"][unit["suite_unit_id"]]
-        _require(entry.get("status") == "completed", f"Suite unit is incomplete: {unit['suite_unit_id']}")
+        _require(entry.get("status") in {"completed", "carried"}, f"Suite unit is incomplete: {unit['suite_unit_id']}")
         for key in totals:
             totals[key] += float(entry["usage"][key])
         results.append({"suite_unit_id": unit["suite_unit_id"], "strategy_name": unit["strategy_name"], "seed": unit["seed"], "result_path": entry["result_path"], "usage": entry["usage"]})
     summary = {
-        "schema_version": SUMMARY_SCHEMA_VERSION,
+        "schema_version": REVISED_SUMMARY_SCHEMA_VERSION if revised else SUMMARY_SCHEMA_VERSION,
         "suite_sha256": suite_sha256,
         "completed_units": len(results),
         "global_budget": manifest["global_budget"],
@@ -625,14 +832,18 @@ def main() -> None:
     run_parser = subparsers.add_parser("run")
     run_parser.add_argument("--manifest", type=Path, required=True)
     run_parser.add_argument("--controller-command", default="are-run-controller")
+    recover_parser = subparsers.add_parser("recover")
+    recover_parser.add_argument("--manifest", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "validate":
         validated = validate_inputs(args.protocol, args.checkpoints)
         print(json.dumps({"checkpoint_inventory_sha256": validated["inventory"]["checkpoint_inventory_sha256"], "checkpoint_count": len(validated["inventory"]["checkpoints"])}, sort_keys=True))
     elif args.command == "materialize":
         print(materialize_suite(args.protocol, args.checkpoints, args.out, args.swebench_root))
-    else:
+    elif args.command == "run":
         print(run_suite(args.manifest, controller_command=args.controller_command))
+    else:
+        print(initialize_revised_ledger(args.manifest))
 
 
 if __name__ == "__main__":
