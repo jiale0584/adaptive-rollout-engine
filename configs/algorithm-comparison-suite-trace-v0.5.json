@@ -1,6 +1,6 @@
 {
   "schema_version": "are-algorithm-comparison-suite-v0.5",
-  "status": "protocol_frozen_evaluation_checkpoint_preparation_pending",
+  "status": "ready_for_formal_comparison",
   "protocol_frozen_at": "2026-10-09",
   "supersedes": "algorithm-comparison-suite-trace-v0.4.json",
   "historical_protocol_preserved": true,
@@ -22,6 +22,7 @@
     "sampling": {"temperature": 0.7, "max_tokens": 8192},
     "sandbox_provider": "alibaba-e2b",
     "verifier": "SWE-bench Pro task verifier with pristine patch replay",
+    "checkpoint_steps": [3, 7, 12],
     "max_actions": 18,
     "max_concurrent_rollouts": 2,
     "max_action_retries": 1,
@@ -146,8 +147,11 @@
   },
   "execution_readiness": {
     "runtime_support": "ready",
-    "materialized_strategy_seed_configs": "pending",
-    "evaluation_checkpoints_for_fixed_and_adaptive": "pending",
-    "full_8_10_experiment_authorized": false
+    "materialized_strategy_seed_configs": "ready",
+    "materialization_manifest": "../runs/formal-comparison-trace-v0.5/materialization_manifest.json",
+    "evaluation_checkpoints_for_fixed_and_adaptive": "ready",
+    "checkpoint_inventory_count": 27,
+    "full_8_10_experiment_authorized": true,
+    "full_experiment_started": false
   }
 }

@@ -1,0 +1,312 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from adaptive_rollout.comparison_suite import (
+    materialize_suite,
+    run_suite,
+    validate_completion,
+    validate_inputs,
+)
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROTOCOL = ROOT / "configs" / "algorithm-comparison-suite-trace-v0.5.json"
+
+
+def write_checkpoint_fixture(
+    path: Path,
+    *,
+    task_id: str,
+    run_id: str,
+    step: int,
+    model: str,
+    sampling: dict,
+    action_budget: dict,
+) -> None:
+    path.mkdir(parents=True)
+    state = {
+        "messages": [{"role": "user", "content": "task"}],
+        "info": {
+            "config": {
+                "model": {"model_name": model, "model_kwargs": sampling},
+                "agent": {
+                    "step_limit": action_budget["model_calls"],
+                    "cost_limit": action_budget["cost_usd"],
+                    "wall_time_limit_seconds": action_budget["wall_seconds"],
+                },
+            }
+        },
+    }
+    files = {
+        "agent_state.json": json.dumps(state).encode(),
+        "staged.patch": b"",
+        "unstaged.patch": b"",
+        "untracked.tar.gz": b"fixture",
+        "git_status.txt": b"",
+    }
+    for name, content in files.items():
+        (path / name).write_bytes(content)
+    manifest = {
+        "checkpoint_version": 1,
+        "task_id": task_id,
+        "run_id": run_id,
+        "step": step,
+        "repo": {"base_commit": "abc", "untracked_files": []},
+        "agent": {"api_calls": step, "cost_usd": 0.001 * step},
+        "files": {
+            name: hashlib.sha256(content).hexdigest()
+            for name, content in files.items()
+        },
+    }
+    (path / "manifest.json").write_text(json.dumps(manifest))
+
+
+def write_checkpoint_tree(root: Path) -> None:
+    protocol = json.loads(PROTOCOL.read_text())
+    shared = protocol["shared"]
+    for seed in protocol["replicate_seeds"]:
+        for task_id in protocol["evaluation_task_ids"]:
+            task_root = root / f"seed-{seed}" / "checkpoints" / task_id
+            run_id = f"fixture-{seed}-{task_id}"
+            checkpoints = []
+            for step in shared["checkpoint_steps"]:
+                path = task_root / f"step-{step:04d}"
+                write_checkpoint_fixture(
+                    path,
+                    task_id=task_id,
+                    run_id=run_id,
+                    step=step,
+                    model=shared["model"],
+                    sampling=shared["sampling"],
+                    action_budget=shared["root_action_budget"],
+                )
+                checkpoints.append({"step": step, "path": str(path.resolve())})
+            budget = shared["root_action_budget"]
+            preparation = {
+                "status": "completed",
+                "task_id": task_id,
+                "model": shared["model"],
+                "sampling_config": shared["sampling"],
+                "checkpoint_steps": shared["checkpoint_steps"],
+                "sandbox_provider": shared["sandbox_provider"],
+                "maximum_prefix_api_calls": budget["model_calls"],
+                "maximum_prefix_cost_usd": budget["cost_usd"],
+                "maximum_prefix_wall_seconds": budget["wall_seconds"],
+                "observed_model_cost_usd": 0.012,
+                "end_to_end_wall_seconds": 12.0,
+                "checkpoints": checkpoints,
+            }
+            (task_root / "preparation.json").write_text(json.dumps(preparation))
+
+
+def completed_result(config: dict) -> dict:
+    tasks = [
+        row["task_id"]
+        for row in config.get("root_tasks", config.get("candidates", []))
+    ]
+    tasks = list(dict.fromkeys(tasks))
+    observations = []
+    if config["strategy"] == "root":
+        for _ in range(6):
+            for candidate in config["root_tasks"]:
+                observations.append(
+                    {
+                        "task_id": candidate["task_id"],
+                        "candidate_id": candidate["candidate_id"],
+                        "action": "root",
+                        "reservation_overrun": {},
+                    }
+                )
+    elif config["strategy"] == "fixed":
+        for _ in range(2):
+            for candidate in config["candidates"]:
+                observations.append(
+                    {
+                        "task_id": candidate["task_id"],
+                        "candidate_id": candidate["candidate_id"],
+                        "action": "branch",
+                        "reservation_overrun": {},
+                    }
+                )
+    elif config["strategy"] == "adaptive":
+        for _ in range(2):
+            for candidate in config["candidates"]:
+                observations.append(
+                    {
+                        "task_id": candidate["task_id"],
+                        "candidate_id": candidate["candidate_id"],
+                        "action": "branch",
+                        "reservation_overrun": {},
+                    }
+                )
+    else:
+        for index in range(18):
+            candidate = config["root_tasks"][index % 3]
+            observations.append(
+                {
+                    "task_id": candidate["task_id"],
+                    "candidate_id": candidate["candidate_id"],
+                    "action": "root" if index < 6 else "branch",
+                    "trace_stage": "root" if index < 6 else "prefix",
+                    "reservation_overrun": {},
+                }
+            )
+    total = config["total_budget"]
+    return {
+        "schema_version": (
+            "are-controller-run-v0.4"
+            if config.get("trace_two_stage")
+            else "are-controller-run-v0.3"
+        ),
+        "suite_unit_id": config["suite_unit_id"],
+        "unit_spec_sha256": config["unit_spec_sha256"],
+        "suite_sha256": config["suite_sha256"],
+        "experiment_id": config["experiment_id"],
+        "experiment_seed": config["experiment_seed"],
+        "strategy": config["strategy"],
+        "model": config["model"],
+        "sampling_config": config["sampling"],
+        "initial_total_budget": total,
+        "remaining_budget": {
+            **total,
+            "model_calls": total["model_calls"] - 18,
+            "cost_usd": total["cost_usd"] - 0.18,
+            "wall_seconds": total["wall_seconds"] - 180,
+        },
+        "completed_actions": 18,
+        "failed_actions": 0,
+        "infrastructure_failures": [],
+        "observations": observations,
+    }
+
+
+class ComparisonSuiteTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.checkpoints = self.root / "checkpoints"
+        write_checkpoint_tree(self.checkpoints)
+        self.swebench_root = self.root / "swebench"
+        protocol = json.loads(PROTOCOL.read_text())
+        for task_id in protocol["evaluation_task_ids"]:
+            (self.swebench_root / "v2" / "tasks" / task_id).mkdir(parents=True)
+
+    def tearDown(self) -> None:
+        self.temporary.cleanup()
+
+    def test_validates_frozen_checkpoint_inventory(self) -> None:
+        validated = validate_inputs(PROTOCOL, self.checkpoints)
+        inventory = validated["inventory"]
+        self.assertEqual(len(inventory["preparations"]), 9)
+        self.assertEqual(len(inventory["checkpoints"]), 27)
+        for seed in validated["protocol"]["replicate_seeds"]:
+            for task in validated["protocol"]["evaluation_task_ids"]:
+                rows = [
+                    row
+                    for row in inventory["checkpoints"]
+                    if row["seed"] == seed and row["task_id"] == task
+                ]
+                self.assertEqual([row["step"] for row in rows], [3, 7, 12])
+                self.assertEqual(len({row["run_id"] for row in rows}), 1)
+
+    def test_materializes_fifteen_deterministic_controller_configs(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            suite = Path(temporary) / "suite"
+            first_path = materialize_suite(
+                PROTOCOL, self.checkpoints, suite, self.swebench_root
+            )
+            first = json.loads(first_path.read_text())
+            second_path = materialize_suite(
+                PROTOCOL, self.checkpoints, suite, self.swebench_root
+            )
+            second = json.loads(second_path.read_text())
+            self.assertEqual(first, second)
+            self.assertEqual(first["unit_count"], 15)
+            self.assertEqual(len(list((suite / "configs").glob("*.json"))), 15)
+            self.assertEqual(first["global_budget"]["model_calls"], 15 * 216)
+            self.assertAlmostEqual(first["global_budget"]["cost_usd"], 15 * 0.54)
+            self.assertEqual(first["global_budget"]["wall_seconds"], 15 * 32400)
+
+            configs = [
+                json.loads(Path(unit["config_path"]).read_text())
+                for unit in first["units"]
+            ]
+            fixed = next(row for row in configs if row["strategy"] == "fixed")
+            adaptive = next(row for row in configs if row["strategy"] == "adaptive")
+            root = next(row for row in configs if row["strategy"] == "root")
+            trace = next(row for row in configs if row["strategy"] == "trace_contrastive")
+            self.assertEqual(len(fixed["candidates"]), 9)
+            self.assertEqual(len(fixed["fixed_plan"]), 18)
+            self.assertFalse(adaptive["strategy_config"]["stop_on_success"])
+            self.assertEqual(
+                [row["candidate_id"] for row in root["root_plan"][:6]],
+                ["task-01", "task-02", "task-03"] * 2,
+            )
+            self.assertEqual(trace["trace_two_stage"]["root_budget"], 6)
+            self.assertEqual(trace["trace_two_stage"]["expansion_factor"], 2)
+            self.assertEqual(
+                [row["max_root_rollouts"] for row in trace["root_tasks"]],
+                [2, 2, 2],
+            )
+            self.assertIn("continuations_sha256", trace["evidence_sources"][0])
+            for config in configs:
+                self.assertEqual(config["suite_sha256"], first["suite_sha256"])
+                self.assertEqual(
+                    config["checkpoint_inventory_sha256"],
+                    first["checkpoint_inventory_sha256"],
+                )
+
+    def test_run_uses_atomic_ledger_and_skips_only_valid_finals(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            suite = Path(temporary) / "suite"
+            manifest_path = materialize_suite(
+                PROTOCOL, self.checkpoints, suite, self.swebench_root
+            )
+            invocations = []
+
+            def controller(command, check):
+                self.assertFalse(check)
+                config = json.loads(Path(command[2]).read_text())
+                output = Path(config["output_dir"]) / "controller_run.json"
+                output.parent.mkdir(parents=True, exist_ok=True)
+                output.write_text(json.dumps(completed_result(config)))
+                invocations.append(config["suite_unit_id"])
+                return unittest.mock.Mock(returncode=0)
+
+            with patch(
+                "adaptive_rollout.comparison_suite.subprocess.run",
+                side_effect=controller,
+            ):
+                summary_path = run_suite(
+                    manifest_path, controller_command="fake-controller"
+                )
+            summary = json.loads(summary_path.read_text())
+            ledger = json.loads((suite / "execution_ledger.json").read_text())
+            self.assertEqual(summary["completed_units"], 15)
+            self.assertEqual(len(invocations), 15)
+            self.assertEqual(
+                {row["status"] for row in ledger["units"].values()}, {"completed"}
+            )
+
+            with patch("adaptive_rollout.comparison_suite.subprocess.run") as run:
+                run_suite(manifest_path, controller_command="fake-controller")
+            run.assert_not_called()
+
+            unit = json.loads(manifest_path.read_text())["units"][0]
+            config = json.loads(Path(unit["config_path"]).read_text())
+            result_path = Path(unit["output_dir"]) / "controller_run.json"
+            result = json.loads(result_path.read_text())
+            result["suite_sha256"] = "wrong"
+            result_path.write_text(json.dumps(result))
+            with self.assertRaisesRegex(ValueError, "suite_sha256 mismatch"):
+                validate_completion(result_path, config)
+
+
+if __name__ == "__main__":
+    unittest.main()

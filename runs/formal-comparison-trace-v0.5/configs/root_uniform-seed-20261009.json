@@ -1,0 +1,141 @@
+{
+  "action_budget": {
+    "cost_usd": 0.03,
+    "input_tokens": 1000000,
+    "max_output_tokens_per_call": 8192,
+    "model_calls": 12,
+    "output_tokens": 98304,
+    "wall_seconds": 1800
+  },
+  "candidate_origin": "root",
+  "checkpoint_inventory_provenance": {
+    "checkpoint_root": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5",
+    "preparation_sha256": [
+      "6d561373c71de50e23b14d6f7386d1b86cdd5ad13e7a1e6739dcfda76e1af62b",
+      "ec1c872408ceeb5b8b946f9a7acb0cc243f54d0f98fda8e5a61919279dc138fe",
+      "40097c2f81327371f7df915e39c772c000001074e5f1a39b63b81e9801be86ad"
+    ],
+    "protocol": "/Users/Apple/Projects/adaptive-rollout-engine/configs/algorithm-comparison-suite-trace-v0.5.json",
+    "protocol_sha256": "82adf0dc10274287ea10fe9241558cbe5111abeed1213ff08987d84281c594ce",
+    "schema_version": "are-formal-checkpoint-inventory-v0.1"
+  },
+  "checkpoint_inventory_sha256": "f82a9b06e8a00c62366b104b2175b9f22bc98c9672b89d0c14e8337b333219ee",
+  "experiment_id": "root_uniform-seed-20261009",
+  "experiment_seed": 20261009,
+  "formal_protocol": true,
+  "max_action_cost_usd": 0.04,
+  "max_action_retries": 1,
+  "max_actions": 18,
+  "max_concurrent_rollouts": 2,
+  "max_root_rollouts_per_task": 6,
+  "model": "deepseek/deepseek-flash",
+  "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/root_uniform-seed-20261009",
+  "post_rollout_wall_reserve_seconds": 300,
+  "replicate": 20261009,
+  "root_plan": [
+    {
+      "action": "root",
+      "candidate_id": "task-01"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-02"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-03"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-01"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-02"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-03"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-01"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-02"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-03"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-01"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-02"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-03"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-01"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-02"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-03"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-01"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-02"
+    },
+    {
+      "action": "root",
+      "candidate_id": "task-03"
+    }
+  ],
+  "root_tasks": [
+    {
+      "candidate_id": "task-01",
+      "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+    },
+    {
+      "candidate_id": "task-02",
+      "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+    },
+    {
+      "candidate_id": "task-03",
+      "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+    }
+  ],
+  "sampling": {
+    "max_tokens": 8192,
+    "temperature": 0.7
+  },
+  "sandbox_provider": "alibaba-e2b",
+  "strategy": "root",
+  "suite_sha256": "d70cca721ed3562c999e3555cefd9dd3167f1274f608103cf01117379e83d393",
+  "suite_unit_id": "root_uniform-seed-20261009",
+  "swebench_root": "/Users/Apple/Projects/SWE-bench_Pro-os",
+  "total_budget": {
+    "cost_usd": 0.54,
+    "input_tokens": 21000000,
+    "max_output_tokens_per_call": 8192,
+    "model_calls": 216,
+    "output_tokens": 2100000,
+    "wall_seconds": 32400
+  },
+  "unit_spec_sha256": "3dffc32cfe73e52f2edaedd8ecb2e9688a2a7bd82ccc11fb053e4b212f5961d7"
+}

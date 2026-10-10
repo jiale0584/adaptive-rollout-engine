@@ -19,6 +19,7 @@ _REMOTE_CONFIG = f"{_REMOTE_ROOT}/config.yaml"
 _REMOTE_TASK = f"{_REMOTE_ROOT}/task.txt"
 _TRAJECTORY = "/logs/agent/mini-swe-agent.trajectory.json"
 _PHASE_RESULT = "/logs/agent/checkpoint-phase.json"
+_AGENT_PYTHON = "$HOME/.local/share/uv/tools/mini-swe-agent/bin/python"
 
 
 class CheckpointHarborAgentOptions(MiniSweAgentOptions):
@@ -87,6 +88,16 @@ class CheckpointHarborAgent(LockedMiniSwe):
     def name() -> str:
         return "adaptive-rollout-checkpoint"
 
+    async def install(self, environment: BaseEnvironment) -> None:
+        probe = await self.exec_as_agent(
+            environment,
+            command=f'test -x "{_AGENT_PYTHON}" && echo ARE_AGENT_READY',
+        )
+        if "ARE_AGENT_READY" in (probe.stdout or ""):
+            self.logger.info("using preinstalled mini-swe-agent environment")
+            return
+        await super().install(environment)
+
     async def setup(self, environment: BaseEnvironment) -> None:
         await super().setup(environment)
         package_dir = Path(__file__).resolve().parent
@@ -144,11 +155,10 @@ class CheckpointHarborAgent(LockedMiniSwe):
             # explicitly opt in so every exported state is an agent-step boundary.
             env["ARE_CHECKPOINT_EVERY"] = str(self._checkpoint_every or 0)
 
-        python = "$HOME/.local/share/uv/tools/mini-swe-agent/bin/python"
         command = (
             "set -o pipefail; "
             'if [ -f "$HOME/.local/bin/env" ]; then . "$HOME/.local/bin/env"; fi; '
-            f"{python} -m adaptive_rollout.sandbox_runner {self._phase} "
+            f"{_AGENT_PYTHON} -m adaptive_rollout.sandbox_runner {self._phase} "
             f"--model {shlex.quote(self.model_name or '')} "
             f"--config {_REMOTE_CONFIG} "
             f"--task-file {_REMOTE_TASK} "
@@ -213,7 +223,7 @@ class CheckpointHarborAgent(LockedMiniSwe):
             "open(p,'w').write(json.dumps(d, indent=2))"
         )
         await environment.exec(
-            command=f"{python} -c {shlex.quote(timing_script)}",
+            command=f"{_AGENT_PYTHON} -c {shlex.quote(timing_script)}",
             user="root",
             timeout_sec=30,
         )

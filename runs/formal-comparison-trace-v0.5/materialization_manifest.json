@@ -1,0 +1,742 @@
+{
+  "checkpoint_inventory": {
+    "checkpoint_inventory_sha256": "f82a9b06e8a00c62366b104b2175b9f22bc98c9672b89d0c14e8337b333219ee",
+    "checkpoint_root": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5",
+    "checkpoints": [
+      {
+        "files": {
+          "agent_state.json": "68817db9210d0271ad32d2135dfba39ad408c90a016007112d6a70e1dd9d8a6c",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "a624cf1533eea26062f3733e777d9582de2402e82ccd50a093cb6bc2959a3224"
+        },
+        "manifest_sha256": "c5a61a7a5caf86da278641826972742cfb986378fc3356bb6d977a8973127a7a",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0003",
+        "run_id": "formal-prefix-ansible-20261009-retry-1",
+        "seed": 20261009,
+        "step": 3,
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "files": {
+          "agent_state.json": "41f6975a1b79df175480605706030c4e3045aadcb0df31fad25fa1dd7854954e",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "c064ed71da6c1ceb8b5b474405f80f6c7c5a15654d8c5274ad7852ddf24303a1"
+        },
+        "manifest_sha256": "e703457185cc48c18db555535ffa3f25456002259d86adafe241b8c23fb10caf",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0007",
+        "run_id": "formal-prefix-ansible-20261009-retry-1",
+        "seed": 20261009,
+        "step": 7,
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "files": {
+          "agent_state.json": "a073f6eaa21f8d5cf5a3817ccf8312f6f82bf4d8c00f88b1e1de807466055733",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "3e38d44374eaa1a733e5b3be45cf89c6dc135be9e53f32927bde70672b2d6a2e"
+        },
+        "manifest_sha256": "af07aff20f6d7a6d0535c5a2a854258237c767b5d43ac48ac2b8b161121c768b",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0012",
+        "run_id": "formal-prefix-ansible-20261009-retry-1",
+        "seed": 20261009,
+        "step": 12,
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "files": {
+          "agent_state.json": "ef8e48f68c318a2beb26f11a56b280cbb8c54137e652a41add6bb22c0263cc29",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "c3b19ca201c78a67bf6d48c528154563dd8bedb450b3bccdffcd66effd2f0b51"
+        },
+        "manifest_sha256": "d14e534ce5e26e7a72f7907a50e370d7ade45fbd492b4359aadc0c41f8a642b9",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0003",
+        "run_id": "formal-prefix-qutebrowser-20261009-retry-1",
+        "seed": 20261009,
+        "step": 3,
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "files": {
+          "agent_state.json": "db6e5af62b1345ec982987fa8f793b20b0ad45f9f0d09747b9c65f89ec754fe3",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "2936685b202401f0063e3dd53100613eeda3e7e2a076e5c014b33ab52fa4149f"
+        },
+        "manifest_sha256": "292424e1dd94f577e4daf635780fec8288f56d832f745862e7fe2d158faa5c4c",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0007",
+        "run_id": "formal-prefix-qutebrowser-20261009-retry-1",
+        "seed": 20261009,
+        "step": 7,
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "files": {
+          "agent_state.json": "620fb3f64eb8d2ddc98cf15dbbe95e4cb4bc82184cf9cd2d8e4f114601d61eda",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "028a07844262af09a5053b149583ad59d0da81a410565dc2e80f754311500d7f"
+        },
+        "manifest_sha256": "7a68d1e282265e9be268604fc6fe54ae07933bc99d7d682941ca1ae1efc2d14a",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0012",
+        "run_id": "formal-prefix-qutebrowser-20261009-retry-1",
+        "seed": 20261009,
+        "step": 12,
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "files": {
+          "agent_state.json": "f0e4e69b0822e533a3c31dd261a586b4f5dfce6f9f73315d2e29e8a610d753d7",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "df3301e288d1a711d25b276e7a0ec694e0cfcd317e48ab8c6d27824cf40638cd"
+        },
+        "manifest_sha256": "1cd3eae3feab0c9edd87d3355b33ad3b95bb9850bea7a93209526b1cf2e95f68",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0003",
+        "run_id": "formal-prefix-vuls-20261009",
+        "seed": 20261009,
+        "step": 3,
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      },
+      {
+        "files": {
+          "agent_state.json": "0bb41d27a0f73fc98a6299bdfd62439e4994050c6708a9ce396107366d2abdef",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "2c13cb1ea24ce6d2f125dc3c19478e469f68e8ea499247c8f1c2cdb01fd708a5"
+        },
+        "manifest_sha256": "714ec276b43f7fced21011ae3ae22aaccaae50f1ce0e363c8e58a1fde48e6a43",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0007",
+        "run_id": "formal-prefix-vuls-20261009",
+        "seed": 20261009,
+        "step": 7,
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      },
+      {
+        "files": {
+          "agent_state.json": "d84ba352891eda65a2f04b0a07e99366d3cc68951ccac4069fd5855b0296fd4c",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "16f9691e7922db29f2d907f9f44c0771c981d11e60e3cc28fc76ada1666a291e"
+        },
+        "manifest_sha256": "d97344f0395c2f3edee0e7e91061cf481910d6854fe322a0f594a569d01cb512",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0012",
+        "run_id": "formal-prefix-vuls-20261009",
+        "seed": 20261009,
+        "step": 12,
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      },
+      {
+        "files": {
+          "agent_state.json": "46843b987de462c67fe7fdc069fad5c0fb34fc867a2d1eec89b0bf38d3bc4d1e",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "ed9b237d16c950edac2bd5ef25c651cac20029f163533ecb6d398fbe6e7d2cb2"
+        },
+        "manifest_sha256": "fa2f586d0bc3297edcc95540b0a5c29e318c7211416c1b0180b9e18ea27cfafb",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0003",
+        "run_id": "formal-prefix-ansible-20261010",
+        "seed": 20261010,
+        "step": 3,
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "files": {
+          "agent_state.json": "817411e8ae969fa448095a8b3754f3cc7c54bbbb562c96e83a9d95860444f250",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "a82e47c42f04571ecba652fadd4eb9f9a93c1f215ef65b2284919f4120c5e60e"
+        },
+        "manifest_sha256": "40390c26be9bed092d06cc653481386895844d0211690384971ea9027ce48956",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0007",
+        "run_id": "formal-prefix-ansible-20261010",
+        "seed": 20261010,
+        "step": 7,
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "files": {
+          "agent_state.json": "bc5cd217a731c81e33f09b11a8506687a4ff17abca2dc22b566dd5ed3e0f8a8d",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "1cf31f1a668211c762ead26955ee990010ccee6c13b7e0bb45566e029a217a9e"
+        },
+        "manifest_sha256": "d7e96c10f16896e4779cb89df084efc4423360ec3ac195739ab04c78f386d164",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0012",
+        "run_id": "formal-prefix-ansible-20261010",
+        "seed": 20261010,
+        "step": 12,
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "files": {
+          "agent_state.json": "1e197b1f8f21bada9c6054e031ea8f687caf05e3af4ce1b093c1484b8347ad11",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "9f9cd8383333aa9e1dffb6ee8bcfd45aa8153b9b5e2616a1a553f89b86f7ab6d"
+        },
+        "manifest_sha256": "dd0e0f762dcb5fc00c5258ecb81a159f6c9005403cc70f83c4510d004dbd37c1",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0003",
+        "run_id": "formal-prefix-qutebrowser-20261010-retry-1",
+        "seed": 20261010,
+        "step": 3,
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "files": {
+          "agent_state.json": "a34b335d805c3f73dc6d4812409ae4628fbcd3432cf80d029e810040ba93eed2",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "8f364446f60ea3686c220ef2893ed28d361f52e7348fb7cae18265d52b77d4ca"
+        },
+        "manifest_sha256": "217c92c58dfc18f1d9ae8d5e93ea23abb8e519abe6522fede23d33ec44e33bdf",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0007",
+        "run_id": "formal-prefix-qutebrowser-20261010-retry-1",
+        "seed": 20261010,
+        "step": 7,
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "files": {
+          "agent_state.json": "f8f595c44a908b7cf7cbfb92ddd0f91dad33c763d53634c35b241c4ec42d1a22",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "5bf6e52fb75ec5d6dcdd476b09f5591a1a90a3d2710b42389ec473277b161525"
+        },
+        "manifest_sha256": "7ff4a31f7a294ed640a538d386a3c51c60cdfab00e90fb4958d76f0fdf3a9232",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0012",
+        "run_id": "formal-prefix-qutebrowser-20261010-retry-1",
+        "seed": 20261010,
+        "step": 12,
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "files": {
+          "agent_state.json": "a32559f1e142da845eb1c7ea82779e4debe55ad6efe0c78fd908a2005780a723",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "3f1b31347f8f168e2ddd8bec0f8384553ffd73089d08bbf5f4b495d21184e5e0"
+        },
+        "manifest_sha256": "f71efdba7565f3598d2e4cca61a19b9990b92679931949c319851c3ff004cfa8",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0003",
+        "run_id": "formal-prefix-vuls-20261010",
+        "seed": 20261010,
+        "step": 3,
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      },
+      {
+        "files": {
+          "agent_state.json": "a4c94aca3f480e563587a0d26822981b3d4b75b2f814b7a45de1c5b987622387",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "a83d485d1f97cd6ae03104ab1983abde59b5a0e421938a13ff3a563806fcb7ce"
+        },
+        "manifest_sha256": "fe6cb558c04847453dcaf99efe2d845f9c5f2ae39055dd2ff54ca44b322f1a8a",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0007",
+        "run_id": "formal-prefix-vuls-20261010",
+        "seed": 20261010,
+        "step": 7,
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      },
+      {
+        "files": {
+          "agent_state.json": "017f036600814919b3c5e7cb533d992001c3e0d70796824d60cea25a1c4fb0ec",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "d87c111b7ea4e1f61cd16f6f2c292cd7554b6fa1cc5bcc61caad7273b21664fc"
+        },
+        "manifest_sha256": "40fb93614c83ab5042159f830d731ae90d4262c92bb32d6e796c943cfa85120f",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0012",
+        "run_id": "formal-prefix-vuls-20261010",
+        "seed": 20261010,
+        "step": 12,
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      },
+      {
+        "files": {
+          "agent_state.json": "2a6561cb6ecda0fe15e477a2de8f2160475c33047cf99961196a90f1511d9085",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "a624cf1533eea26062f3733e777d9582de2402e82ccd50a093cb6bc2959a3224"
+        },
+        "manifest_sha256": "edb2817d0bb7b764565812aadf9de8c40e54dfaf6ebb4c46c783018d2d5e8edc",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0003",
+        "run_id": "formal-prefix-ansible-20261011-retry-1",
+        "seed": 20261011,
+        "step": 3,
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "files": {
+          "agent_state.json": "f071352ee8e5591c7c50ee746fde93f8de95ad6483922750c8735e5e28586d91",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "c064ed71da6c1ceb8b5b474405f80f6c7c5a15654d8c5274ad7852ddf24303a1"
+        },
+        "manifest_sha256": "0ca7bddaa8f17832a75fab9d27b222759440711265613c695efcbde34eceb8ef",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0007",
+        "run_id": "formal-prefix-ansible-20261011-retry-1",
+        "seed": 20261011,
+        "step": 7,
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "files": {
+          "agent_state.json": "e2fda71b5d12b64035f8697af21d375586d70421027cce426b674b1c74cecca7",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "93cc5337f85b1b1b5cee526aeec96859c94c6946533a6eb3ebc8508b71cd2a53"
+        },
+        "manifest_sha256": "5a05ce4d984ebf5778c8623f94e9821f6a857306083db36afcd50f6b45022e65",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0012",
+        "run_id": "formal-prefix-ansible-20261011-retry-1",
+        "seed": 20261011,
+        "step": 12,
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "files": {
+          "agent_state.json": "2239639eecbdcc68dea05963e5ec45049b1d92583582d7d095a644c69ba45d02",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "9f9cd8383333aa9e1dffb6ee8bcfd45aa8153b9b5e2616a1a553f89b86f7ab6d"
+        },
+        "manifest_sha256": "573d132487fd2cd9204e055c473949f403a1d1d2e75a3bec97ba9d3778815903",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0003",
+        "run_id": "formal-prefix-qutebrowser-20261011-retry-1",
+        "seed": 20261011,
+        "step": 3,
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "files": {
+          "agent_state.json": "7bf8d627beb99e64a475f425b87d4e40457946bfd596f34b8d3e1328fbc26587",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "d71847b819cba846ddb8ab306b04db26d0b79bf37126086f81148cb2b7905877"
+        },
+        "manifest_sha256": "aad5b73c59f3210055e879c8eece77d5af6713aa43d9f7077c81f5072137abd2",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0007",
+        "run_id": "formal-prefix-qutebrowser-20261011-retry-1",
+        "seed": 20261011,
+        "step": 7,
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "files": {
+          "agent_state.json": "ef619ff41981ac15a83c74515c673388f1b8474062e08f2b59be9c9b4ebb1d8f",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "02a627157c81dcaf727b771128868df06c96183161fdce5d4d70fc7ef4fcc367"
+        },
+        "manifest_sha256": "85b350d1a7839a672b344864ac85e6210b29bd448d6c8fd71ffa897b82b6b701",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0012",
+        "run_id": "formal-prefix-qutebrowser-20261011-retry-1",
+        "seed": 20261011,
+        "step": 12,
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "files": {
+          "agent_state.json": "3418eb56df94f34b09dfae1ffa6d5899e61253157250b478bde56c743d379830",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "1d5ed8c302df6b1999dc15d286a497c8de64e805031f31023ffa9669c6a56257"
+        },
+        "manifest_sha256": "52dcacdafa6aba50f78ebbd05c4a66b2accbd5a8b362a69383e796eac51bf7e3",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0003",
+        "run_id": "formal-prefix-vuls-20261011",
+        "seed": 20261011,
+        "step": 3,
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      },
+      {
+        "files": {
+          "agent_state.json": "7abc4d1b3217ee086cd0b6c096066985ac43b06a0af4ab34fd5f7d8c629f8041",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "ae8dd8d8ad06dff248a4cf1b8bb7990516030eaa34f64f1941cfbc166003d8d7"
+        },
+        "manifest_sha256": "c520448b5affa0879b26769b2962192aabffdd07340c107fede155626af4e2dd",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0007",
+        "run_id": "formal-prefix-vuls-20261011",
+        "seed": 20261011,
+        "step": 7,
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      },
+      {
+        "files": {
+          "agent_state.json": "028ce0b636554d70ce71d6921ab680ad1d220d489436365ebce790c73a00eaad",
+          "git_status.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "staged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "unstaged.patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "untracked.tar.gz": "312233086e28a37e286fd352892960316cd0a8e4f709c1c3d692e8b5da7cd9dd"
+        },
+        "manifest_sha256": "6c6f1ea549efef34409419ba55ab7a2dadf067732cbd2feec4c458b012fc6f98",
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0012",
+        "run_id": "formal-prefix-vuls-20261011",
+        "seed": 20261011,
+        "step": 12,
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      }
+    ],
+    "preparations": [
+      {
+        "end_to_end_wall_seconds": 40.521364083047956,
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/preparation.json",
+        "run_id": "formal-prefix-ansible-20261009-retry-1",
+        "seed": 20261009,
+        "sha256": "6d561373c71de50e23b14d6f7386d1b86cdd5ad13e7a1e6739dcfda76e1af62b",
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "end_to_end_wall_seconds": 107.75688395800535,
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/preparation.json",
+        "run_id": "formal-prefix-qutebrowser-20261009-retry-1",
+        "seed": 20261009,
+        "sha256": "ec1c872408ceeb5b8b946f9a7acb0cc243f54d0f98fda8e5a61919279dc138fe",
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "end_to_end_wall_seconds": 255.81184395798482,
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261009/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/preparation.json",
+        "run_id": "formal-prefix-vuls-20261009",
+        "seed": 20261009,
+        "sha256": "40097c2f81327371f7df915e39c772c000001074e5f1a39b63b81e9801be86ad",
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      },
+      {
+        "end_to_end_wall_seconds": 184.85333291697316,
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/preparation.json",
+        "run_id": "formal-prefix-ansible-20261010",
+        "seed": 20261010,
+        "sha256": "8f5349312f861fb7c338151224f716b53151e41b925bde9ef18042520f31fa81",
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "end_to_end_wall_seconds": 103.41080875007901,
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/preparation.json",
+        "run_id": "formal-prefix-qutebrowser-20261010-retry-1",
+        "seed": 20261010,
+        "sha256": "96f28f0f9d1a67da5480551367171aadfc7b97a81a565b164b4d72a4a32be728",
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "end_to_end_wall_seconds": 223.28001720795874,
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261010/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/preparation.json",
+        "run_id": "formal-prefix-vuls-20261010",
+        "seed": 20261010,
+        "sha256": "01ad46350753c8f4c289cefb89995bcf02f3370f14f73effe12781d275f93206",
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      },
+      {
+        "end_to_end_wall_seconds": 2.1547547499649227,
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/preparation.json",
+        "run_id": "formal-prefix-ansible-20261011-retry-1",
+        "seed": 20261011,
+        "sha256": "93ad504fc777f599c78f69dc157664c27d2f2accf64a33ea947458eb85a267c5",
+        "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+      },
+      {
+        "end_to_end_wall_seconds": 130.79754350008443,
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/preparation.json",
+        "run_id": "formal-prefix-qutebrowser-20261011-retry-1",
+        "seed": 20261011,
+        "sha256": "bd1827fda3b48f142b6c9ec86a90a28a51e636177a7f77bd63bfef57e3fb85ac",
+        "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+      },
+      {
+        "end_to_end_wall_seconds": 206.72578874998726,
+        "path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/preparation.json",
+        "run_id": "formal-prefix-vuls-20261011",
+        "seed": 20261011,
+        "sha256": "7422f0476021d0a860f439820940a715bc7e0374743e5167a6f7f7a353aedec9",
+        "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+      }
+    ],
+    "protocol_sha256": "82adf0dc10274287ea10fe9241558cbe5111abeed1213ff08987d84281c594ce",
+    "schema_version": "are-formal-checkpoint-inventory-v0.1"
+  },
+  "checkpoint_inventory_sha256": "f82a9b06e8a00c62366b104b2175b9f22bc98c9672b89d0c14e8337b333219ee",
+  "estimator": {
+    "constant_baseline": {
+      "probability": 0.4166666666666667,
+      "training_continuations": 12,
+      "training_successes": 5,
+      "type": "constant"
+    },
+    "estimand": "V(s,b) = P(success | checkpoint state s, remaining budget b)",
+    "excluded_evidence_counts": {},
+    "formal_observations": 12,
+    "prior_alpha": 1.3333333333333335,
+    "prior_beta": 1.6666666666666665,
+    "prior_strength": 2.0,
+    "type": "smoothed_empirical_budget"
+  },
+  "global_budget": {
+    "cost_usd": 8.1,
+    "model_calls": 3240,
+    "wall_seconds": 486000.0
+  },
+  "protocol_path": "/Users/Apple/Projects/adaptive-rollout-engine/configs/algorithm-comparison-suite-trace-v0.5.json",
+  "protocol_sha256": "82adf0dc10274287ea10fe9241558cbe5111abeed1213ff08987d84281c594ce",
+  "schema_version": "are-comparison-suite-materialization-v0.1",
+  "suite_sha256": "d70cca721ed3562c999e3555cefd9dd3167f1274f608103cf01117379e83d393",
+  "unit_count": 15,
+  "units": [
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/root_uniform-seed-20261009.json",
+      "config_sha256": "a9e7e836f045d4ff6df3a48360da4cbdf3c2aa675f5b4fd2c245c3dba470c8e6",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/root_uniform-seed-20261009",
+      "runtime_strategy": "root",
+      "seed": 20261009,
+      "strategy_name": "root_uniform",
+      "suite_unit_id": "root_uniform-seed-20261009",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "3dffc32cfe73e52f2edaedd8ecb2e9688a2a7bd82ccc11fb053e4b212f5961d7"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/root_uniform-seed-20261010.json",
+      "config_sha256": "eac031a54bffa0eba54648d5a0f02a6332bdf58d0cad556fa7805895efc04a59",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/root_uniform-seed-20261010",
+      "runtime_strategy": "root",
+      "seed": 20261010,
+      "strategy_name": "root_uniform",
+      "suite_unit_id": "root_uniform-seed-20261010",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "b5c55f9813ce29d3c612ade959b3695edb91c860be4402b4d8c6fa49bce1c71c"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/root_uniform-seed-20261011.json",
+      "config_sha256": "5b54eb8c531c816f308cff662cda22d1625fb318d30ae6323b3844cad83505aa",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/root_uniform-seed-20261011",
+      "runtime_strategy": "root",
+      "seed": 20261011,
+      "strategy_name": "root_uniform",
+      "suite_unit_id": "root_uniform-seed-20261011",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "e4e72c3fdbe5906384c83cb09af2f8bb3e4c88c08d6be6313a3f6e4250ff9390"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/fixed_branching-seed-20261009.json",
+      "config_sha256": "5087a26ba2fda17b8acaccc07ce8937295fdbfe6628dd08b4c8f890e5e9b657d",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/fixed_branching-seed-20261009",
+      "runtime_strategy": "fixed",
+      "seed": 20261009,
+      "strategy_name": "fixed_branching",
+      "suite_unit_id": "fixed_branching-seed-20261009",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "40a693117e814937eecc4897767c9666094b93190f0f7567bac34a0f328f1fcd"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/fixed_branching-seed-20261010.json",
+      "config_sha256": "8bd0acce762901a5edfc83536eafce18ef53b699ef0c3b978ddd0714e5076407",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/fixed_branching-seed-20261010",
+      "runtime_strategy": "fixed",
+      "seed": 20261010,
+      "strategy_name": "fixed_branching",
+      "suite_unit_id": "fixed_branching-seed-20261010",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "c8f94086875ac88eb48f0ddd2cf4d9249ca30df5133593c993238a4468577d67"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/fixed_branching-seed-20261011.json",
+      "config_sha256": "b8964acf627ec55e4357907917743765611bb2acf6401c86ef438b57f6ef85ee",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/fixed_branching-seed-20261011",
+      "runtime_strategy": "fixed",
+      "seed": 20261011,
+      "strategy_name": "fixed_branching",
+      "suite_unit_id": "fixed_branching-seed-20261011",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "dcc7900967e81874c1e4e96270e877a95d091447ed29fd91112e7e6284534675"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/success_oriented_adaptive-seed-20261009.json",
+      "config_sha256": "d0407909fe00556ced575d5248c11999c65f639b98c65b45bd89db6ab27ae705",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/success_oriented_adaptive-seed-20261009",
+      "runtime_strategy": "adaptive",
+      "seed": 20261009,
+      "strategy_name": "success_oriented_adaptive",
+      "suite_unit_id": "success_oriented_adaptive-seed-20261009",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "a262e71ea9d16c000dfad381b803354c02ee51d6c81ed72b0d26849aa4ff06ce"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/success_oriented_adaptive-seed-20261010.json",
+      "config_sha256": "db1ac3b5d4599cce0b61ba07ff7850d9099d885acc7d1e6728442c5ea289349c",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/success_oriented_adaptive-seed-20261010",
+      "runtime_strategy": "adaptive",
+      "seed": 20261010,
+      "strategy_name": "success_oriented_adaptive",
+      "suite_unit_id": "success_oriented_adaptive-seed-20261010",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "b4a6db4a2d7a84c66fecce61e715144be6332af1045ecf72f10f38766c50f4e6"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/success_oriented_adaptive-seed-20261011.json",
+      "config_sha256": "f77e15260f3612072502d0ad22b942ae8400c01bd689c352214a4278d069256f",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/success_oriented_adaptive-seed-20261011",
+      "runtime_strategy": "adaptive",
+      "seed": 20261011,
+      "strategy_name": "success_oriented_adaptive",
+      "suite_unit_id": "success_oriented_adaptive-seed-20261011",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "9b186fbdb751c8b7bdcf3528f6983d4ee03c5c67a45535f01510b634ee4a7513"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/trace_contrastive-seed-20261009.json",
+      "config_sha256": "80257ce43de443cbf6a947a06b5f641a2be914324703086967f694fe8569bcdc",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/trace_contrastive-seed-20261009",
+      "runtime_strategy": "trace_contrastive",
+      "seed": 20261009,
+      "strategy_name": "trace_contrastive",
+      "suite_unit_id": "trace_contrastive-seed-20261009",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "c0bf152d19b352a28bba47fe0135ae9c301a20fe4154def489306d6ca29c527e"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/trace_contrastive-seed-20261010.json",
+      "config_sha256": "2bbad66c09962bf43053cd05051ac57bedd355f485c6eabbb9975f788dd3a6c5",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/trace_contrastive-seed-20261010",
+      "runtime_strategy": "trace_contrastive",
+      "seed": 20261010,
+      "strategy_name": "trace_contrastive",
+      "suite_unit_id": "trace_contrastive-seed-20261010",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "53212cfe4a42bbff128105d524e8615ef393e067867bbaac94179f3b974858b5"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/trace_contrastive-seed-20261011.json",
+      "config_sha256": "e3a6dfed2f8a136fe66918ec53ef7b46ae8d15ec485b85fe79eefe8091e9a9e2",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/trace_contrastive-seed-20261011",
+      "runtime_strategy": "trace_contrastive",
+      "seed": 20261011,
+      "strategy_name": "trace_contrastive",
+      "suite_unit_id": "trace_contrastive-seed-20261011",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "d904c0ba3da509889bfdb25fbb3f97be4e264f8ea8b7e652113df8f289db74af"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/cost_aware_contrastive-seed-20261009.json",
+      "config_sha256": "08af4f7d7d284db7e320f5a12b7bba5520acd295fcac8fbdae6b5b52bf9aa461",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/cost_aware_contrastive-seed-20261009",
+      "runtime_strategy": "cost_aware_contrastive",
+      "seed": 20261009,
+      "strategy_name": "cost_aware_contrastive",
+      "suite_unit_id": "cost_aware_contrastive-seed-20261009",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "784329322ddd5762e2af19560aacdd8c41ff820d9e3cadef37e9ade6f3e9642a"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/cost_aware_contrastive-seed-20261010.json",
+      "config_sha256": "03553202751a31fd3c5088dc5a3e20ca7b22e3182277ac546cfb8cfa3a5c38a9",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/cost_aware_contrastive-seed-20261010",
+      "runtime_strategy": "cost_aware_contrastive",
+      "seed": 20261010,
+      "strategy_name": "cost_aware_contrastive",
+      "suite_unit_id": "cost_aware_contrastive-seed-20261010",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "eb2711d09214d95930560456f6781929630a7949cc62e8d33b9c0dca08d7947a"
+    },
+    {
+      "config_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/configs/cost_aware_contrastive-seed-20261011.json",
+      "config_sha256": "49c0fe6d81048813c131645255fff53495e28477c720469a6daa200057299120",
+      "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/cost_aware_contrastive-seed-20261011",
+      "runtime_strategy": "cost_aware_contrastive",
+      "seed": 20261011,
+      "strategy_name": "cost_aware_contrastive",
+      "suite_unit_id": "cost_aware_contrastive-seed-20261011",
+      "unit_budget": {
+        "cost_usd": 0.54,
+        "model_calls": 216,
+        "wall_seconds": 32400
+      },
+      "unit_spec_sha256": "572f1d58d7ac31bfc944b7faa78e421d8938388532dbbfd4cd82504e0e6e0db5"
+    }
+  ]
+}

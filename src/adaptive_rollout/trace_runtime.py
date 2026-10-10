@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -56,13 +58,40 @@ def _scaled_budget(value: dict[str, Any], count: int) -> dict[str, Any]:
     return result
 
 
-def _action_cost(budget: RemainingBudget, expected_cost: float | None = None) -> IncrementalActionCost:
+def _action_cost(
+    budget: RemainingBudget,
+    expected_cost: float | None = None,
+    *,
+    cost_model: dict[str, Any] | None = None,
+    restored_checkpoint: bool = False,
+) -> IncrementalActionCost:
+    if cost_model is None:
+        return IncrementalActionCost(
+            model_calls=budget.model_calls,
+            model_cost_usd=budget.cost_usd if expected_cost is None else expected_cost,
+            input_tokens=budget.input_tokens or 0,
+            output_tokens=budget.output_tokens or 0,
+            sandbox_seconds=budget.wall_seconds,
+        )
     return IncrementalActionCost(
         model_calls=budget.model_calls,
         model_cost_usd=budget.cost_usd if expected_cost is None else expected_cost,
         input_tokens=budget.input_tokens or 0,
         output_tokens=budget.output_tokens or 0,
-        sandbox_seconds=budget.wall_seconds,
+        checkpoint_creation_seconds=(
+            float(cost_model.get("checkpoint_creation_seconds", 0.0))
+            if restored_checkpoint
+            else 0.0
+        ),
+        checkpoint_restore_seconds=(
+            float(cost_model.get("checkpoint_restore_seconds", 0.0))
+            if restored_checkpoint
+            else 0.0
+        ),
+        sandbox_seconds=float(cost_model.get("sandbox_seconds", budget.wall_seconds)),
+        verifier_regrade_seconds=float(
+            cost_model.get("verifier_regrade_seconds", 0.0)
+        ),
     )
 
 
@@ -125,6 +154,8 @@ def run_trace_two_stage(
     config: dict[str, Any], *, config_base: Path, stage_runner: StageRunner
 ) -> Path:
     """Execute TRACE's Root barrier and root-local prefix expansion online."""
+    run_started = time.monotonic()
+    run_started_at = datetime.now(timezone.utc).isoformat()
     experiment_id = str(config["experiment_id"])
     output_dir = Path(config["output_dir"]).expanduser()
     if not output_dir.is_absolute():
@@ -149,6 +180,28 @@ def run_trace_two_stage(
     if planned_actions > int(config["max_actions"]):
         raise ValueError("TRACE two-stage plan exceeds max_actions")
     total_budget = _budget(config["total_budget"])
+    estimator = _load_estimator(config, config_base)
+    if config.get("formal_protocol"):
+        raw_sources = config.get("evidence_sources") or []
+        if not config.get("estimator_task_allowlist"):
+            raise ValueError("Formal TRACE runs require estimator_task_allowlist")
+        if not raw_sources or any(not row.get("continuations_sha256") for row in raw_sources):
+            raise ValueError("Formal TRACE runs require hash-pinned evidence sources")
+        if estimator is None:
+            raise ValueError("Formal TRACE runs require estimator evidence")
+        expected_probability = float(estimator.constant.probability)
+        if any(
+            abs(float(row["success_probability"]) - expected_probability) > 1e-12
+            for row in raw_roots
+        ):
+            raise ValueError(
+                "Configured root probability differs from hash-pinned development evidence"
+            )
+    cost_model = (
+        dict(config.get("contrastive_cost_model") or {})
+        if config["strategy"] == "cost_aware_contrastive"
+        else None
+    )
     for field in ("model_calls", "cost_usd", "wall_seconds", "input_tokens", "output_tokens"):
         total_limit = getattr(total_budget, field)
         root_value = getattr(root_action_budget, field)
@@ -170,7 +223,7 @@ def run_trace_two_stage(
             stage="root",
             success_probability=float(row["success_probability"]),
             observed_rewards=(),
-            action_cost=_action_cost(root_action_budget),
+            action_cost=_action_cost(root_action_budget, cost_model=cost_model),
             max_additional_rollouts=int(row.get("max_root_rollouts", root_budget_count)),
         )
         for row in raw_roots
@@ -242,7 +295,6 @@ def run_trace_two_stage(
         extracted.extend(legal)
         rejected.extend({**row, "root_action_id": root_action_id} for row in invalid)
 
-    estimator = _load_estimator(config, config_base)
     default_probability = settings.get("prefix_success_probability")
     prefix_groups_by_root: dict[str, tuple[ContrastiveGroup, ...]] = {}
     prefix_estimates: dict[str, dict[str, Any]] = {}
@@ -282,7 +334,12 @@ def run_trace_two_stage(
                     stage="prefix",
                     success_probability=probability,
                     observed_rewards=(occurrence["factual_terminal_reward"],),
-                    action_cost=_action_cost(prefix_action_budget, expected_cost),
+                    action_cost=_action_cost(
+                        prefix_action_budget,
+                        expected_cost,
+                        cost_model=cost_model,
+                        restored_checkpoint=True,
+                    ),
                 )
             )
         prefix_groups_by_root[root_id] = tuple(groups)
@@ -527,6 +584,11 @@ def run_trace_two_stage(
     result = {
         "schema_version": "are-controller-run-v0.4",
         "experiment_id": experiment_id,
+        "experiment_seed": config.get("experiment_seed"),
+        "replicate": config.get("replicate"),
+        "suite_unit_id": config.get("suite_unit_id"),
+        "unit_spec_sha256": config.get("unit_spec_sha256"),
+        "suite_sha256": config.get("suite_sha256"),
         "strategy": config["strategy"],
         "execution_mode": "trace_two_stage_online",
         "model": config.get("model", "deepseek/deepseek-flash"),
@@ -572,6 +634,10 @@ def run_trace_two_stage(
                 for _, child in stage_results
             )
         },
+        "run_started_at": run_started_at,
+        "run_completed_at": datetime.now(timezone.utc).isoformat(),
+        "wall_clock_seconds": time.monotonic() - run_started,
+        "cumulative_action_wall_seconds": wall,
     }
     result["rl_oriented_metrics"] = compute_rl_oriented_metrics(
         observations,

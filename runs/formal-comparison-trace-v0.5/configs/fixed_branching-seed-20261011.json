@@ -1,0 +1,208 @@
+{
+  "action_budget": {
+    "cost_usd": 0.025,
+    "input_tokens": 1000000,
+    "max_output_tokens_per_call": 8192,
+    "model_calls": 10,
+    "output_tokens": 81920,
+    "wall_seconds": 1500
+  },
+  "candidate_origin": "checkpoint",
+  "candidates": [
+    {
+      "candidate_id": "task-01-step-03",
+      "checkpoint_id": "step-0003",
+      "checkpoint_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0003",
+      "expected_step": 3,
+      "prefix_wall_seconds": 2.1547547499649227,
+      "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+    },
+    {
+      "candidate_id": "task-01-step-07",
+      "checkpoint_id": "step-0007",
+      "checkpoint_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0007",
+      "expected_step": 7,
+      "prefix_wall_seconds": 2.1547547499649227,
+      "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+    },
+    {
+      "candidate_id": "task-01-step-12",
+      "checkpoint_id": "step-0012",
+      "checkpoint_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5/step-0012",
+      "expected_step": 12,
+      "prefix_wall_seconds": 2.1547547499649227,
+      "task_id": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+    },
+    {
+      "candidate_id": "task-02-step-03",
+      "checkpoint_id": "step-0003",
+      "checkpoint_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0003",
+      "expected_step": 3,
+      "prefix_wall_seconds": 130.79754350008443,
+      "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+    },
+    {
+      "candidate_id": "task-02-step-07",
+      "checkpoint_id": "step-0007",
+      "checkpoint_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0007",
+      "expected_step": 7,
+      "prefix_wall_seconds": 130.79754350008443,
+      "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+    },
+    {
+      "candidate_id": "task-02-step-12",
+      "checkpoint_id": "step-0012",
+      "checkpoint_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24/step-0012",
+      "expected_step": 12,
+      "prefix_wall_seconds": 130.79754350008443,
+      "task_id": "instance_qutebrowser__qutebrowser-394bfaed6544c952c6b3463751abab3176ad4997-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24"
+    },
+    {
+      "candidate_id": "task-03-step-03",
+      "checkpoint_id": "step-0003",
+      "checkpoint_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0003",
+      "expected_step": 3,
+      "prefix_wall_seconds": 206.72578874998726,
+      "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+    },
+    {
+      "candidate_id": "task-03-step-07",
+      "checkpoint_id": "step-0007",
+      "checkpoint_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0007",
+      "expected_step": 7,
+      "prefix_wall_seconds": 206.72578874998726,
+      "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+    },
+    {
+      "candidate_id": "task-03-step-12",
+      "checkpoint_id": "step-0012",
+      "checkpoint_path": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5/seed-20261011/checkpoints/instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07/step-0012",
+      "expected_step": 12,
+      "prefix_wall_seconds": 206.72578874998726,
+      "task_id": "instance_future-architect__vuls-f6cc8c263dc00329786fa516049c60d4779c4a07"
+    }
+  ],
+  "checkpoint_inventory_provenance": {
+    "checkpoint_root": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-checkpoints-trace-v0.5",
+    "preparation_sha256": [
+      "93ad504fc777f599c78f69dc157664c27d2f2accf64a33ea947458eb85a267c5",
+      "bd1827fda3b48f142b6c9ec86a90a28a51e636177a7f77bd63bfef57e3fb85ac",
+      "7422f0476021d0a860f439820940a715bc7e0374743e5167a6f7f7a353aedec9"
+    ],
+    "protocol": "/Users/Apple/Projects/adaptive-rollout-engine/configs/algorithm-comparison-suite-trace-v0.5.json",
+    "protocol_sha256": "82adf0dc10274287ea10fe9241558cbe5111abeed1213ff08987d84281c594ce",
+    "schema_version": "are-formal-checkpoint-inventory-v0.1"
+  },
+  "checkpoint_inventory_sha256": "f82a9b06e8a00c62366b104b2175b9f22bc98c9672b89d0c14e8337b333219ee",
+  "experiment_id": "fixed_branching-seed-20261011",
+  "experiment_seed": 20261011,
+  "fixed_plan": [
+    {
+      "action": "branch",
+      "candidate_id": "task-01-step-03"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-01-step-07"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-01-step-12"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-02-step-03"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-02-step-07"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-02-step-12"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-03-step-03"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-03-step-07"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-03-step-12"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-01-step-03"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-01-step-07"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-01-step-12"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-02-step-03"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-02-step-07"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-02-step-12"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-03-step-03"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-03-step-07"
+    },
+    {
+      "action": "branch",
+      "candidate_id": "task-03-step-12"
+    }
+  ],
+  "formal_protocol": true,
+  "max_action_cost_usd": 0.04,
+  "max_action_retries": 1,
+  "max_actions": 18,
+  "max_branches_per_candidate": 2,
+  "max_concurrent_rollouts": 2,
+  "model": "deepseek/deepseek-flash",
+  "output_dir": "/Users/Apple/Projects/adaptive-rollout-engine/runs/formal-comparison-trace-v0.5/results/fixed_branching-seed-20261011",
+  "post_rollout_wall_reserve_seconds": 300,
+  "prefix_budget": {
+    "cost_usd": 0.09,
+    "input_tokens": 3000000,
+    "model_calls": 36,
+    "output_tokens": 294912,
+    "wall_seconds": 5400
+  },
+  "replicate": 20261011,
+  "sampling": {
+    "max_tokens": 8192,
+    "temperature": 0.7
+  },
+  "sandbox_provider": "alibaba-e2b",
+  "strategy": "fixed",
+  "suite_sha256": "d70cca721ed3562c999e3555cefd9dd3167f1274f608103cf01117379e83d393",
+  "suite_unit_id": "fixed_branching-seed-20261011",
+  "swebench_root": "/Users/Apple/Projects/SWE-bench_Pro-os",
+  "total_budget": {
+    "cost_usd": 0.54,
+    "input_tokens": 21000000,
+    "max_output_tokens_per_call": 8192,
+    "model_calls": 216,
+    "output_tokens": 2100000,
+    "wall_seconds": 32400
+  },
+  "unit_spec_sha256": "dcc7900967e81874c1e4e96270e877a95d091447ed29fd91112e7e6284534675"
+}
