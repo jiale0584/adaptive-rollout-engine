@@ -250,7 +250,10 @@ def write_suite_protocols(master_path: Path, output_dir: Path) -> dict[str, Path
             "replicate_seeds": raw["replicate_seeds"],
             "formal_unit_count": 15,
             "shared": shared,
-            "two_stage": raw["two_stage"],
+            "two_stage": {
+                **raw["two_stage"],
+                "root_budget": 2 * task_count,
+            },
             "strategies": raw["strategies"],
             "adaptive_estimator": estimator,
             **{field: raw[field] for field in optional_fields if field in raw},

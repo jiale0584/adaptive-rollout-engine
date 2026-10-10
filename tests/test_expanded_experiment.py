@@ -138,6 +138,7 @@ class ExpandedExperimentTest(unittest.TestCase):
         self.assertEqual(reduced["schema_version"], "are-algorithm-comparison-suite-v0.7.1")
         self.assertEqual(len(reduced["evaluation_task_ids"]), 2)
         self.assertEqual(reduced["shared"]["max_actions"], 12)
+        self.assertEqual(reduced["two_stage"]["root_budget"], 4)
         self.assertEqual(reduced["shared"]["total_budget"]["model_calls"], 144)
         self.assertEqual(reduced["shared"]["total_budget"]["cost_usd"], 0.36)
         self.assertEqual(
@@ -145,6 +146,7 @@ class ExpandedExperimentTest(unittest.TestCase):
             8192,
         )
         self.assertEqual(unchanged["shared"], SHARED)
+        self.assertEqual(unchanged["two_stage"]["root_budget"], 6)
 
     def test_amendment_migrates_ledger_without_rerunning_completed_jobs(self) -> None:
         checkpoint_root = self.root / "migration-checkpoints"

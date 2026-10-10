@@ -29,7 +29,7 @@ class AlibabaE2BEnvironment(E2BEnvironment):
         image_hash = hashlib.sha256(
             (self.task_env_config.docker_image or "dockerfile").encode("utf-8")
         ).hexdigest()[:8]
-        self._template_name = f"are-{env_hash}-{image_hash}-v6"
+        self._template_name = f"are-{env_hash}-{image_hash}-v5"
 
     async def exec(self, command: str, *args, **kwargs):
         # Alibaba execs omit image PATH entries such as the Go toolchain. Use a
