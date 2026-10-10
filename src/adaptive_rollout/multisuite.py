@@ -114,7 +114,10 @@ def load_coordinator(coordinator_path: Path) -> dict[str, Any]:
                 f"Controller config must retain max_concurrent_rollouts=2: {global_id}",
             )
             tasks = _task_ids(config)
-            _require(len(tasks) == 3, f"Controller config must contain three tasks: {global_id}")
+            _require(
+                len(tasks) in {2, 3},
+                f"Controller config must contain two or three tasks: {global_id}",
+            )
             if suite_tasks is None:
                 suite_tasks = tasks
             _require(tasks == suite_tasks, f"Controller task set differs within suite: {global_id}")
