@@ -2,6 +2,8 @@
 
 Adaptive Rollout Engine is a research runtime for optimizing rollout sampling and exploration for agentic RL data collection, without training policy parameters. It is built around:
 
+**Project positioning: Agentic RL Training-time Rollout Sampling and Exploration Optimization.**
+
 - Stateful branching from rehydratable agent checkpoints
 - Counterfactual prefix value estimation from real environment outcomes
 - Budget-aware fixed, adaptive, and contrastive rollout allocation
@@ -25,7 +27,7 @@ Implemented:
 11. Four-development-task, matched 20-call Prefix Value evidence with task-group evaluation and a frozen three-strategy held-out comparison protocol.
 12. TRACE-style two-stage and cost-aware reward-contrast allocation with exact small-space enumeration, auditable fallback allocation, explicit trajectory lineage, and RL-oriented proxy metrics.
 
-Final r3 status: 120 valid configurations over 22 tasks, three seeds, and five strategies; 1,980 admitted actions produced 426 successes, 1,554 valid failures, and 174 grouped success-failure pairs. Adaptive and Fixed produced the most successes, while Root produced the most pairs and highest protocol pair efficiency. TRACE and Cost-aware did not establish superiority; all formal evaluation checkpoints used a constant cold-start estimator, and no RL parameter training occurred.
+Final r3 status: 120 of 135 v0.7.1-r3 configurations completed and passed admission. The complete paired analysis covers 22 tasks from 10 repositories, three seeds, and five strategies; it is not a full 28-task comparison. The other 15 configurations are preserved b04 infrastructure/validation failures, not reward-zero outcomes. The 1,980 admitted actions produced 426 successes, 1,554 valid task failures, and 174 grouped success-failure pairs. Adaptive and Fixed produced the most successes, while Root produced the most pairs and highest protocol pair efficiency. TRACE and Cost-aware did not establish superiority; all formal evaluation-state estimates used the global constant cold-start path, and no PPO, GRPO, or other RL parameter training occurred. The final paired analysis was post-hoc and not preregistered. v0.6 is a separate, completed historical formal experiment and is not included in these totals.
 
 The first 12-continuation prefix-value pilot is summarized in `docs/pilot-001-summary.md`. It produced six valid all-success outcomes and six infrastructure failures, so its estimator results are explicitly exploratory and do not establish generalization.
 

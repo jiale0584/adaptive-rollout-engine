@@ -8,7 +8,7 @@ This is the authoritative formal report for the admissible `expanded-comparison-
 
 ## Executive Result
 
-The final crossed comparison contains 120 valid strategy-seed configurations over 22 SWE-bench Pro tasks from 10 repositories, three predeclared seeds, and five strategies. The 66 matched task-seed blocks contain 1,980 admitted actions: 426 successes and 1,554 valid task failures, yielding 174 grouped success-failure pairs.
+Of the 135 v0.7.1-r3 strategy-seed configurations, 120 completed and passed strict admission. They form the complete crossed comparison over 22 SWE-bench Pro tasks from 10 repositories, three predeclared seeds, and five strategies. This is not a complete comparison over the planned combined 28-task scope. The 66 matched task-seed blocks contain 1,980 admitted actions: 426 successes and 1,554 valid task failures, yielding 174 grouped success-failure pairs.
 
 Success-oriented Adaptive produced the most successful actions, 122, followed by Fixed Branching at 119. Root Uniform produced the most grouped pairs, 71, and the highest pair efficiency under both protocol USD and protocol-call accounting. TRACE produced 57 successes and 27 pairs; Cost-aware produced 73 successes and 37 pairs. Cost-aware's observed reward exceeded Root's with both bootstrap intervals excluding zero, but no post-hoc repository sign result survived Holm correction and neither contrastive strategy established general superiority over the requested baselines. These are offline allocation results, not measurements of policy learning.
 
@@ -142,15 +142,15 @@ Pair choices are not independent observations. Multiple pairs can reuse the same
 
 ## Strategy Results
 
-`Pair/USD` and `Pair/1k calls` below use protocol accounting. Action success rate is successful admitted actions divided by 396.
+`Pair/USD` and `Pair/1k calls` below use protocol (budget-matched) accounting. Action success rate is successful admitted actions divided by 396. Action calls and USD include only admitted actions; protocol calls and USD additionally charge one prepared task-seed prefix to Fixed and Adaptive.
 
-| Strategy | Reward | Pairs | Actions | Success Rate/Action | Protocol Calls | Protocol USD | Pair/USD | Pair/1k calls |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Root Uniform | 55 | 71 | 396 | 13.89% | 4,727 | 2.517058 | 28.21 | 15.02 |
-| Fixed Branching | 119 | 13 | 396 | 30.05% | 4,681 | 3.025167 | 4.30 | 2.78 |
-| Success-oriented Adaptive | 122 | 26 | 396 | 30.81% | 4,684 | 3.009274 | 8.64 | 5.55 |
-| TRACE Contrastive | 57 | 27 | 396 | 14.39% | 4,174 | 2.243103 | 12.04 | 6.47 |
-| Cost-aware Contrastive | 73 | 37 | 396 | 18.43% | 4,190 | 2.368728 | 15.62 | 8.83 |
+| Strategy | Reward / Failure | Pairs | Nonzero-pair tasks | Action calls | Action API USD | Budget-matched calls | Budget-matched USD | Pair/USD | Pair/1k calls |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Root Uniform | 55 / 341 | 71 | 6 | 4,727 | 2.517058 | 4,727 | 2.517058 | 28.21 | 15.02 |
+| Fixed Branching | 119 / 277 | 13 | 7 | 3,889 | 2.579893 | 4,681 | 3.025167 | 4.30 | 2.78 |
+| Success-oriented Adaptive | 122 / 274 | 26 | 9 | 3,892 | 2.564000 | 4,684 | 3.009274 | 8.64 | 5.55 |
+| TRACE Contrastive | 57 / 339 | 27 | 7 | 4,174 | 2.243103 | 4,174 | 2.243103 | 12.04 | 6.47 |
+| Cost-aware Contrastive | 73 / 323 | 37 | 7 | 4,190 | 2.368728 | 4,190 | 2.368728 | 15.62 | 8.83 |
 
 Root's 71 pairs came with fewer successes than Fixed or Adaptive because pair yield rewards mixed groups, not success count alone. Fixed's high success count was concentrated in comparatively homogeneous groups and produced only 13 pairs. No single column is a complete strategy objective, and the table is not a superiority ranking.
 
@@ -200,6 +200,8 @@ Every comparison uses all 66 matched task-seed blocks. Reported effects are mean
 
 Because the 22 tasks come from only 10 repositories, the table also reports a post-hoc repository-cluster bootstrap sensitivity. Exact two-sided cluster sign-flip p-values and within-metric Holm adjustments are post-hoc sensitivities, not frozen protocol tests; they additionally require cluster-effect sign symmetry. Repository sign flips use 10 aggregate repository effects and therefore have coarse resolution.
 
+The execution protocol and task-cluster bootstrap rule were frozen in the repository before evaluation rewards were observed, but the final paired analysis was post-hoc and was not preregistered. The repository-cluster bootstrap, exact sign-flip tests, and Holm adjustments are additional post-hoc sensitivities, not confirmatory tests.
+
 | Contrast (`A - B`) | Metric | Mean Difference | 95% Task-Cluster CI | 95% Repository-Cluster CI | Repository Sign p | Repository Holm p |
 |---|---|---:|---:|---:|---:|---:|
 | TRACE - Root | Reward | 0.030 | [-0.076, 0.167] | [-0.063, 0.145] | 0.781250 | 1.000000 |
@@ -236,7 +238,7 @@ For admitted units, decisions were persisted before dispatch, completed rollout 
 ## Unsupported Conclusions
 
 - No strategy is proven generally superior, and the evidence does not support a TRACE or Cost-aware superiority claim.
-- There was no RL parameter training, policy optimization, or measured downstream model improvement.
+- There was no PPO, GRPO, or other RL parameter training, policy optimization, or measured downstream model improvement.
 - The 1,980 actions and 174 pairs are not independent samples.
 - Action success rate is not benchmark task accuracy or deployment success probability.
 - Pair count is not gradient quality, effective RL sample size, or proof that training on the pairs would help.
@@ -247,7 +249,7 @@ For admitted units, decisions were persisted before dispatch, completed rollout 
 
 ## Separate v0.6 Evidence
 
-v0.6 is a separate post-hoc budget-semantics revision and continuation of the stopped v0.5 experiment. It contains three held-out tasks, three seeds, five strategies, and 270 actions. Fixed and TRACE each observed one success and one pair, both on Ansible; TRACE used 70 fewer calls and USD `0.183249` less formal model cost than Fixed. Cost-aware was cheapest and produced no reward or pair.
+v0.6 is a separate, completed historical formal experiment: a post-hoc budget-semantics revision and continuation of the stopped v0.5 experiment. It contains three held-out tasks, three seeds, five strategies, and 270 actions. Fixed and TRACE each observed one success and one pair, both on Ansible; TRACE used 70 fewer calls and USD `0.183249` less formal model cost than Fixed. Cost-aware was cheapest and produced no reward or pair.
 
 That historical result has only three independent task clusters, both positive outcomes on one task, and no supported significance or superiority conclusion. It is not included in any r3 count, interval, p-value, or chart. See [TRACE v0.6 Revised Continuation: Final Report](formal-comparison-trace-v0.6-results.md).
 

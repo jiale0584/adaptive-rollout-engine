@@ -176,11 +176,11 @@ Secrets cross only into the model client, registry setup, and sandbox provider a
 
 ## v0.7.1-r3 Audit Boundary
 
-The audited r3 comparison contains 120 valid configurations over 22 tasks, three seeds, and five strategies. It contains 1,980 admitted actions: 426 successes and 1,554 failures, producing 174 strict grouped success-failure pairs. The arithmetic is crossed by task, seed, and strategy; repeated actions are not independent tasks.
+The audited r3 comparison completed and admitted 120 of 135 configurations, forming a complete five-strategy paired analysis over 22 tasks from 10 repositories and three seeds; it is not a full 28-task comparison. It contains 1,980 admitted actions: 426 successes and 1,554 failures, producing 174 strict grouped success-failure pairs. The arithmetic is crossed by task, seed, and strategy; repeated actions are not independent tasks.
 
 The estimator was trained only from hash-pinned development evidence, not r3 evaluation rewards. Evaluation checkpoints were unseen cells and therefore used the global constant cold-start path rather than task/checkpoint-specific calibration. This limits claims about adaptive ranking quality.
 
-There was no RL parameter training, and the audit supports no algorithm superiority claim.
+There was no PPO, GRPO, or other RL parameter training, and the audit supports no algorithm superiority claim.
 
 ## b04 Symlink Incident
 
