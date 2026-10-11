@@ -149,6 +149,26 @@ class ContinuationRecoveryTest(unittest.TestCase):
 
             self.assertEqual(_validate_regrade_replay(Path(temporary)), 0.0)
 
+    def test_rejects_failed_regrade_repository_normalization(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            trial = Path(temporary) / "trial"
+            (trial / "agent").mkdir(parents=True)
+            (trial / "verifier").mkdir()
+            (trial / "agent" / "replay.json").write_text(
+                json.dumps(
+                    {
+                        "patch": "model.patch",
+                        "normalize_rc": 128,
+                        "normalize_out": "fatal: not a git repository",
+                        "apply_rc": 0,
+                    }
+                )
+            )
+            (trial / "verifier" / "reward.txt").write_text("1.0")
+
+            with self.assertRaisesRegex(RuntimeError, "normalization failed"):
+                _validate_regrade_replay(Path(temporary))
+
     def test_rejects_missing_verifier_command(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             trial = Path(temporary) / "trial"

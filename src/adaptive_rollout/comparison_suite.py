@@ -527,6 +527,29 @@ def _soft_cost_overruns(result: dict[str, Any]) -> list[dict[str, Any]]:
     return overruns
 
 
+def _unresolved_infrastructure_failures(result: dict[str, Any]) -> list[dict[str, Any]]:
+    completed_retries = {
+        int(decision["decision_index"]): decision
+        for decision in result.get("decisions") or []
+        if decision.get("status") == "completed"
+        and isinstance(decision.get("decision_index"), int)
+    }
+    unresolved = []
+    for failure in result.get("infrastructure_failures") or []:
+        decision_index = failure.get("decision_index")
+        decision = completed_retries.get(decision_index)
+        if not (
+            failure.get("recoverable") is True
+            and decision is not None
+            and int(decision.get("attempt", 0)) > int(failure.get("attempt", 0))
+            and failure in (decision.get("failures") or [])
+            and (decision.get("observation") or {}).get("decision_index")
+            == decision_index
+        ):
+            unresolved.append(failure)
+    return unresolved
+
+
 def validate_completion(
     result_path: Path,
     config: dict[str, Any],
@@ -548,7 +571,10 @@ def validate_completion(
     _require(result.get("sampling_config") == config.get("sampling"), "Controller result sampling mismatch")
     _require(result.get("completed_actions") == config["max_actions"], "Controller run has an invalid completed action count")
     _require(result.get("failed_actions") == 0, "Controller run contains failed actions")
-    _require(not result.get("infrastructure_failures"), "Controller run contains infrastructure failures")
+    _require(
+        not _unresolved_infrastructure_failures(result),
+        "Controller run contains unresolved infrastructure failures",
+    )
     observations = result.get("observations") or []
     _require(len(observations) == config["max_actions"], "Controller result has an invalid observation count")
     tasks = set(config.get("root_tasks") and [row["task_id"] for row in config["root_tasks"]] or [row["task_id"] for row in config["candidates"]])

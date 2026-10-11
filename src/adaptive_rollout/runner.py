@@ -247,6 +247,11 @@ def _validate_regrade_replay(job_dir: Path) -> float:
         )
     replay = json.loads(candidates[0].read_text(encoding="utf-8"))
     empty_patch = "patch" in replay and replay["patch"] is None
+    if not empty_patch and replay.get("normalize_rc", 0) != 0:
+        raise RuntimeError(
+            "Pristine regrade repository normalization failed: "
+            f"{replay.get('normalize_out', '')}"
+        )
     if not empty_patch and replay.get("apply_rc") != 0:
         raise RuntimeError(
             f"Pristine regrade patch application failed: {replay.get('apply_out', '')}"

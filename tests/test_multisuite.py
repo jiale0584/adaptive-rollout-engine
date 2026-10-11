@@ -175,19 +175,100 @@ class MultisuiteTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unit budget does not match"):
             load_coordinator(path)
 
-    def test_invalid_existing_output_is_not_skipped_or_executed(self) -> None:
+    def test_invalid_existing_output_is_retained_while_pending_units_execute(self) -> None:
         path = self.coordinator()
         loaded = load_coordinator(path)
         output = loaded["suites"][0]["units"][0]["result_path"]
         output.parent.mkdir(parents=True)
         output.write_text("{}")
+        calls = 0
+
+        def controller(command, **kwargs):
+            nonlocal calls
+            calls += 1
+            return Mock(returncode=1, stderr="independent failure")
+
         with (
             patch("adaptive_rollout.multisuite.validate_completion", side_effect=ValueError("bad final")),
-            patch("adaptive_rollout.multisuite.subprocess.run") as execute,
+            patch("adaptive_rollout.multisuite.subprocess.run", side_effect=controller),
         ):
             with self.assertRaisesRegex(ValueError, "bad final"):
                 run_multisuite(path, state_dir=self.root / "state")
-        execute.assert_not_called()
+        self.assertEqual(calls, 8)
+        central = json.loads((self.root / "state" / "execution_ledger.json").read_text())
+        retained = central["units"][loaded["suites"][0]["units"][0]["global_unit_id"]]
+        self.assertEqual(retained["status"], "failed_validation")
+        self.assertEqual(retained["result_path"], str(output))
+
+    def test_controller_failure_does_not_block_remaining_units(self) -> None:
+        path = self.coordinator()
+        state = self.root / "state"
+        calls = 0
+
+        def controller(command, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return Mock(returncode=1, stderr="failed")
+            config = json.loads(Path(command[2]).read_text())
+            output = Path(config["output_dir"]) / "controller_run.json"
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text("{}")
+            return Mock(returncode=0, stderr="")
+
+        with (
+            patch("adaptive_rollout.multisuite.subprocess.run", side_effect=controller),
+            patch("adaptive_rollout.multisuite.validate_completion", return_value=result()),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Controller failed"):
+                run_multisuite(path, state_dir=state, max_active_configs=1)
+
+        self.assertEqual(calls, 9)
+        statuses = [
+            entry["status"]
+            for entry in json.loads((state / "execution_ledger.json").read_text())["units"].values()
+        ]
+        self.assertEqual(statuses.count("failed"), 1)
+        self.assertEqual(statuses.count("completed"), 8)
+
+    def test_execution_exception_does_not_block_remaining_units(self) -> None:
+        path = self.coordinator()
+        state = self.root / "state"
+        calls = 0
+
+        def controller(command, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise OSError("cannot spawn")
+            config = json.loads(Path(command[2]).read_text())
+            output = Path(config["output_dir"]) / "controller_run.json"
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text("{}")
+            return Mock(returncode=0, stderr="")
+
+        with (
+            patch("adaptive_rollout.multisuite.subprocess.run", side_effect=controller),
+            patch("adaptive_rollout.multisuite.validate_completion", return_value=result()),
+        ):
+            with self.assertRaisesRegex(OSError, "cannot spawn"):
+                run_multisuite(path, state_dir=state, max_active_configs=1)
+
+        self.assertEqual(calls, 9)
+        central = json.loads((state / "execution_ledger.json").read_text())
+        failed = next(
+            entry
+            for entry in central["units"].values()
+            if entry["status"] == "launch_failure"
+        )
+        self.assertEqual(failed["launch_failures"][0]["attempt"], 1)
+
+        with (
+            patch("adaptive_rollout.multisuite.subprocess.run", side_effect=controller),
+            patch("adaptive_rollout.multisuite.validate_completion", return_value=result()),
+        ):
+            run_multisuite(path, state_dir=state, max_active_configs=1)
+        self.assertEqual(calls, 10)
 
     def test_resource_pressure_reduces_limit_records_event_and_resumes(self) -> None:
         path = self.coordinator()

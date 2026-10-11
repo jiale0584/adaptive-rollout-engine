@@ -393,6 +393,42 @@ class ComparisonSuiteTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "hard unit cost_usd"):
                 validate_completion(result_path, config)
 
+    def test_recovered_infrastructure_failure_remains_auditable(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            suite = Path(temporary) / "suite"
+            manifest_path = materialize_suite(
+                PROTOCOL, self.checkpoints, suite, self.swebench_root
+            )
+            unit = json.loads(manifest_path.read_text())["units"][0]
+            config = json.loads(Path(unit["config_path"]).read_text())
+            result = completed_result(config)
+            failure = {
+                "attempt": 1,
+                "decision_index": 0,
+                "recoverable": True,
+                "stage": "regrade_failure",
+            }
+            result["infrastructure_failures"] = [failure]
+            result["decisions"] = [
+                {
+                    "attempt": 2,
+                    "decision_index": 0,
+                    "status": "completed",
+                    "failures": [failure],
+                    "observation": {"decision_index": 0},
+                }
+            ]
+            result_path = self.root / "recovered-infrastructure.json"
+            result_path.write_text(json.dumps(result))
+
+            validated = validate_completion(result_path, config)
+            self.assertEqual(validated["infrastructure_failures"], [failure])
+
+            result["decisions"][0]["status"] = "failed"
+            result_path.write_text(json.dumps(result))
+            with self.assertRaisesRegex(ValueError, "unresolved infrastructure"):
+                validate_completion(result_path, config)
+
     def test_reaudits_five_historical_results_from_raw_usage(self) -> None:
         historical = ROOT / "runs" / "formal-comparison-trace-v0.5"
         if not historical.exists():

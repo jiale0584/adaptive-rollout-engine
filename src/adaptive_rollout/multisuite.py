@@ -299,6 +299,47 @@ def _pressure_reason(
     return None
 
 
+def _auditable_failed_usage(result_path: Path, config: dict[str, Any]) -> dict[str, float] | None:
+    """Return usage only when a failed result still has the frozen unit identity."""
+    try:
+        result = json.loads(result_path.read_text(encoding="utf-8"))
+        expected_schema = (
+            "are-controller-run-v0.4"
+            if config.get("trace_two_stage")
+            else "are-controller-run-v0.3"
+        )
+        if result.get("schema_version") != expected_schema:
+            return None
+        for field in (
+            "suite_unit_id",
+            "unit_spec_sha256",
+            "suite_sha256",
+            "experiment_id",
+            "strategy",
+            "experiment_seed",
+            "model",
+        ):
+            if result.get(field) != config.get(field):
+                return None
+        if result.get("sampling_config") != config.get("sampling"):
+            return None
+        initial = result.get("initial_total_budget") or {}
+        if any(
+            float(initial.get(key, -1)) != float(config["total_budget"][key])
+            for key in HARD_BUDGET_KEYS
+        ):
+            return None
+        usage = _usage(result)
+        if any(
+            usage[key] > float(config["total_budget"][key]) + 1e-12
+            for key in HARD_BUDGET_KEYS
+        ):
+            return None
+        return usage
+    except (KeyError, TypeError, ValueError, OSError, json.JSONDecodeError):
+        return None
+
+
 def run_multisuite(
     coordinator_path: Path,
     *,
@@ -341,7 +382,12 @@ def run_multisuite(
             _write_json(suite_path, suite_ledger)
             _write_json(central_path, central)
 
+        def record_event_once(event: dict[str, Any]) -> None:
+            if event not in central["events"]:
+                central["events"].append(event)
+
         queue: list[str] = []
+        first_error: Exception | None = None
         for global_id, (suite, row) in rows_by_id.items():
             entry = central["units"][global_id]
             final_path = row["result_path"]
@@ -349,9 +395,26 @@ def run_multisuite(
                 try:
                     result = validate_completion(final_path, row["config"])
                 except (KeyError, TypeError, ValueError) as error:
-                    entry.update(status="failed_validation", validation_error=str(error))
+                    entry.update(
+                        status="failed_validation",
+                        result_path=str(final_path),
+                        validation_error=str(error),
+                    )
+                    usage = _auditable_failed_usage(final_path, row["config"])
+                    if usage is not None:
+                        entry["usage"] = usage
+                    record_event_once(
+                        {
+                            "kind": "historical_failure_retained",
+                            "global_unit_id": global_id,
+                            "status": "failed_validation",
+                            "result_path": str(final_path),
+                            "error": str(error),
+                        }
+                    )
                     persist(global_id)
-                    raise
+                    first_error = first_error or error
+                    continue
                 entry.update(
                     status="completed",
                     result_path=str(final_path),
@@ -359,13 +422,54 @@ def run_multisuite(
                 )
                 persist(global_id)
                 continue
+            status = entry.get("status")
+            if (
+                status == "failed"
+                and str(entry.get("execution_error", "")).startswith("FileNotFoundError:")
+                and int(entry.get("attempts", 0)) == 1
+            ):
+                entry["status"] = status = "launch_failure"
+                entry.setdefault(
+                    "launch_failures",
+                    [
+                        {
+                            "attempt": 1,
+                            "error": entry["execution_error"],
+                        }
+                    ],
+                )
             _require(
-                entry.get("status")
-                in {"pending", "running", "failed", "resource_pressure"},
+                status
+                in {
+                    "pending",
+                    "running",
+                    "failed",
+                    "failed_validation",
+                    "launch_failure",
+                    "resource_pressure",
+                },
                 f"Unit cannot be resumed safely: {global_id}",
             )
-            entry["status"] = "pending"
-            queue.append(global_id)
+            if status == "pending" or (
+                status == "launch_failure" and int(entry.get("attempts", 0)) < 2
+            ) or (
+                status == "resource_pressure"
+                and int(entry.get("attempts", 0)) < max_pressure_attempts
+            ):
+                entry["status"] = "pending"
+                queue.append(global_id)
+            else:
+                error = RuntimeError(
+                    f"Historical {status} unit retained without automatic retry: {global_id}"
+                )
+                record_event_once(
+                    {
+                        "kind": "historical_failure_retained",
+                        "global_unit_id": global_id,
+                        "status": status,
+                    }
+                )
+                first_error = first_error or error
             persist(global_id)
 
         executable = shutil.which(controller_command) or controller_command
@@ -377,7 +481,6 @@ def run_multisuite(
         central["active_config_limit"] = active_limit
         _write_json(central_path, central)
         active: dict[concurrent.futures.Future[subprocess.CompletedProcess[Any]], str] = {}
-        first_error: Exception | None = None
 
         def submit(executor: concurrent.futures.ThreadPoolExecutor, global_id: str) -> None:
             _, row = rows_by_id[global_id]
@@ -397,7 +500,7 @@ def run_multisuite(
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=max_active_configs) as executor:
             while queue or active:
-                while queue and len(active) < active_limit and first_error is None:
+                while queue and len(active) < active_limit:
                     submit(executor, queue.pop(0))
                 if not active:
                     break
@@ -408,7 +511,23 @@ def run_multisuite(
                     global_id = active.pop(future)
                     _, row = rows_by_id[global_id]
                     entry = central["units"][global_id]
-                    completed = future.result()
+                    try:
+                        completed = future.result()
+                    except Exception as error:
+                        failure = {
+                            "attempt": int(entry.get("attempts", 0)),
+                            "error": f"{type(error).__name__}: {error}",
+                        }
+                        failures = list(entry.get("launch_failures") or [])
+                        failures.append(failure)
+                        entry.update(
+                            status="launch_failure",
+                            execution_error=failure["error"],
+                            launch_failures=failures,
+                        )
+                        persist(global_id)
+                        first_error = first_error or error
+                        continue
                     if completed.returncode != 0:
                         reason = _pressure_reason(
                             completed, pressure_patterns, pressure_exit_codes
@@ -449,7 +568,14 @@ def run_multisuite(
                     try:
                         result = validate_completion(row["result_path"], row["config"])
                     except (KeyError, TypeError, ValueError) as error:
-                        entry.update(status="failed_validation", validation_error=str(error))
+                        entry.update(
+                            status="failed_validation",
+                            result_path=str(row["result_path"]),
+                            validation_error=str(error),
+                        )
+                        usage = _auditable_failed_usage(row["result_path"], row["config"])
+                        if usage is not None:
+                            entry["usage"] = usage
                         persist(global_id)
                         first_error = first_error or error
                         continue
