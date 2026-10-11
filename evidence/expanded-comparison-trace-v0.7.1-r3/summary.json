@@ -1,0 +1,291 @@
+{
+  "bootstrap": {
+    "interval": "95% type-7 percentile",
+    "primary_method": "task-cluster resampling",
+    "repetitions": 50000,
+    "repository_count": 10,
+    "seed": 20261011,
+    "sensitivity_method": "repository-cluster resampling",
+    "sensitivity_status": "post_hoc"
+  },
+  "dataset": "expanded-comparison-trace-v0.7.1-r3",
+  "definitions": {
+    "action": "Sum of incremental calls and USD on the 1,980 admitted top-level observations.",
+    "physical_deduplicated": "Action usage plus each of the 66 prepared task-seed prefixes exactly once.",
+    "protocol": "Action usage plus one prepared task-seed prefix charged to each Fixed and Adaptive strategy.",
+    "sandbox_reference": "Measured rollout+regrade+retry seconds and applicable prepared-prefix end-to-end seconds at CNY 0.234/hour; reference estimate, not invoice; never combined with USD."
+  },
+  "estimator_audit": {
+    "action_composition": {
+      "cost_aware_contrastive": {
+        "branch": 264,
+        "root": 132
+      },
+      "fixed_branching": {
+        "branch": 396
+      },
+      "root_uniform": {
+        "root": 396
+      },
+      "success_oriented_adaptive": {
+        "branch": 383,
+        "continue": 13
+      },
+      "trace_contrastive": {
+        "branch": 264,
+        "root": 132
+      }
+    },
+    "adaptive_selected_estimates": {
+      "probabilities": [
+        0.4444444444444445
+      ],
+      "sources": {
+        "global_constant_cold_start": 396
+      }
+    },
+    "frozen_development_evidence": {
+      "cold_start_probability": 0.4444444444444445,
+      "failures": 7,
+      "observations": 12,
+      "prior_alpha": 1.3333333333333335,
+      "prior_beta": 1.6666666666666665,
+      "prior_strength": 2.0,
+      "raw_constant_probability": 0.4166666666666667,
+      "sources": [
+        {
+          "completed_observations": 6,
+          "path": "evidence/prefix-values-sampling-004-budget-20/continuations.jsonl",
+          "role": "formal_continuation",
+          "sha256": "5431414c95acae1ffb7d977f7de60fc0ee96680b92a27dc8cf3a51f36866bd28"
+        },
+        {
+          "completed_observations": 6,
+          "path": "evidence/multitask-prefix-values-002/continuations.jsonl",
+          "role": "formal_continuation",
+          "sha256": "900f51e9ff98bd63cff4b4a0bd78b3a0e64db4d9b3b5ec23e0720ed7e45d1374"
+        }
+      ],
+      "successes": 5
+    },
+    "interpretation": "Formal evaluation used frozen evidence only; evaluation rewards did not update estimator parameters.",
+    "online_estimator_updates": 0,
+    "two_stage_prefix_estimates": {
+      "cost_aware_contrastive": {
+        "allocation_solvers": {
+          "marginal_greedy": 66
+        },
+        "expected_model_costs_usd": [
+          0.0091977570625
+        ],
+        "fallback_root_actions": 0,
+        "probabilities": [
+          0.4444444444444445
+        ],
+        "selected_anchor_rewards": {
+          "failure_anchored_actions": 196,
+          "failure_anchors": 49,
+          "success_anchored_actions": 68,
+          "success_anchors": 17
+        },
+        "sources": {
+          "global_constant_cold_start": 1443
+        }
+      },
+      "trace_contrastive": {
+        "allocation_solvers": {
+          "marginal_greedy": 66
+        },
+        "expected_model_costs_usd": [
+          0.0091977570625
+        ],
+        "fallback_root_actions": 0,
+        "probabilities": [
+          0.4444444444444445
+        ],
+        "selected_anchor_rewards": {
+          "failure_anchored_actions": 224,
+          "failure_anchors": 56,
+          "success_anchored_actions": 40,
+          "success_anchors": 10
+        },
+        "sources": {
+          "global_constant_cold_start": 1436
+        }
+      }
+    }
+  },
+  "permutation": {
+    "assumption": "cluster-effect sign symmetry",
+    "method": "exact two-sided cluster-level sign permutation via dynamic programming",
+    "repository_count": 10,
+    "status": "post_hoc_sensitivity_not_frozen_protocol_test",
+    "task_count": 22
+  },
+  "sandbox_reference": {
+    "action_metered_seconds_proxy": 292617.7718771397,
+    "physical_dedup_estimate_cny": 20.393752885467396,
+    "rate_cny_per_hour": 0.234,
+    "status": "reference_rate_estimate_not_provider_invoice",
+    "unique_prefix_metered_seconds_proxy": 21132.27251466643
+  },
+  "schema_version": "are-expanded-analysis-summary-v1",
+  "strategies": [
+    {
+      "action_model_calls": 4727,
+      "action_model_cost_usd": 2.517057936,
+      "action_success_rate": 0.1388888888888889,
+      "actions": 396,
+      "blocks": 66,
+      "failures": 341,
+      "nonzero_pair_tasks": 6,
+      "pairs_between_task_variance": 4.052188552188552,
+      "pairs_mean_per_block": 1.0757575757575757,
+      "pairs_per_1000_action_calls": 15.020097313306536,
+      "pairs_per_1000_protocol_calls": 15.020097313306536,
+      "pairs_per_action_usd": 28.20753506883125,
+      "pairs_per_protocol_usd": 28.20753506883125,
+      "pairs_within_task_variance": 3.5303030303030303,
+      "protocol_model_calls": 4727,
+      "protocol_model_cost_usd": 2.517057936,
+      "reward_between_task_variance": 3.013227513227513,
+      "reward_mean_per_block": 0.8333333333333334,
+      "reward_sum": 55.0,
+      "reward_within_task_variance": 0.5303030303030303,
+      "sandbox_reference_cny": 3.5238880046278256,
+      "strategy": "root_uniform",
+      "success_failure_pairs": 71.0,
+      "successes": 55,
+      "successful_task_seed_blocks": 16,
+      "task_seed_success_rate": 0.24242424242424243
+    },
+    {
+      "action_model_calls": 3889,
+      "action_model_cost_usd": 2.579893389,
+      "action_success_rate": 0.3005050505050505,
+      "actions": 396,
+      "blocks": 66,
+      "failures": 277,
+      "nonzero_pair_tasks": 7,
+      "pairs_between_task_variance": 0.13395863395863394,
+      "pairs_mean_per_block": 0.19696969696969696,
+      "pairs_per_1000_action_calls": 3.342761635381846,
+      "pairs_per_1000_protocol_calls": 2.7771843623157446,
+      "pairs_per_action_usd": 5.038967910623224,
+      "pairs_per_protocol_usd": 4.297283013593131,
+      "pairs_within_task_variance": 0.13636363636363635,
+      "protocol_model_calls": 4681,
+      "protocol_model_cost_usd": 3.025167288,
+      "reward_between_task_variance": 5.276815776815777,
+      "reward_mean_per_block": 1.803030303030303,
+      "reward_sum": 119.0,
+      "reward_within_task_variance": 0.8636363636363636,
+      "sandbox_reference_cny": 5.393868386716182,
+      "strategy": "fixed_branching",
+      "success_failure_pairs": 13.0,
+      "successes": 119,
+      "successful_task_seed_blocks": 29,
+      "task_seed_success_rate": 0.4393939393939394
+    },
+    {
+      "action_model_calls": 3892,
+      "action_model_cost_usd": 2.563999965,
+      "action_success_rate": 0.30808080808080807,
+      "actions": 396,
+      "blocks": 66,
+      "failures": 274,
+      "nonzero_pair_tasks": 9,
+      "pairs_between_task_variance": 0.29244829244829246,
+      "pairs_mean_per_block": 0.3939393939393939,
+      "pairs_per_1000_action_calls": 6.680369989722507,
+      "pairs_per_1000_protocol_calls": 5.5508112724167376,
+      "pairs_per_action_usd": 10.140405754646725,
+      "pairs_per_protocol_usd": 8.639958067970646,
+      "pairs_within_task_variance": 0.30303030303030304,
+      "protocol_model_calls": 4684,
+      "protocol_model_cost_usd": 3.009273864,
+      "reward_between_task_variance": 4.875420875420875,
+      "reward_mean_per_block": 1.8484848484848484,
+      "reward_sum": 122.0,
+      "reward_within_task_variance": 0.9393939393939393,
+      "sandbox_reference_cny": 5.457756289033712,
+      "strategy": "success_oriented_adaptive",
+      "success_failure_pairs": 26.0,
+      "successes": 122,
+      "successful_task_seed_blocks": 31,
+      "task_seed_success_rate": 0.4696969696969697
+    },
+    {
+      "action_model_calls": 4174,
+      "action_model_cost_usd": 2.243102853,
+      "action_success_rate": 0.14393939393939395,
+      "actions": 396,
+      "blocks": 66,
+      "failures": 339,
+      "nonzero_pair_tasks": 7,
+      "pairs_between_task_variance": 0.8246753246753247,
+      "pairs_mean_per_block": 0.4090909090909091,
+      "pairs_per_1000_action_calls": 6.468615237182559,
+      "pairs_per_1000_protocol_calls": 6.468615237182559,
+      "pairs_per_action_usd": 12.036897890745093,
+      "pairs_per_protocol_usd": 12.036897890745093,
+      "pairs_within_task_variance": 0.2727272727272727,
+      "protocol_model_calls": 4174,
+      "protocol_model_cost_usd": 2.243102853,
+      "reward_between_task_variance": 3.0757575757575757,
+      "reward_mean_per_block": 0.8636363636363636,
+      "reward_sum": 57.0,
+      "reward_within_task_variance": 0.2727272727272727,
+      "sandbox_reference_cny": 3.665891122745895,
+      "strategy": "trace_contrastive",
+      "success_failure_pairs": 27.0,
+      "successes": 57,
+      "successful_task_seed_blocks": 17,
+      "task_seed_success_rate": 0.25757575757575757
+    },
+    {
+      "action_model_calls": 4190,
+      "action_model_cost_usd": 2.368728048,
+      "action_success_rate": 0.18434343434343434,
+      "actions": 396,
+      "blocks": 66,
+      "failures": 323,
+      "nonzero_pair_tasks": 7,
+      "pairs_between_task_variance": 1.1575276575276576,
+      "pairs_mean_per_block": 0.5606060606060606,
+      "pairs_per_1000_action_calls": 8.83054892601432,
+      "pairs_per_1000_protocol_calls": 8.83054892601432,
+      "pairs_per_action_usd": 15.62019752805325,
+      "pairs_per_protocol_usd": 15.62019752805325,
+      "pairs_within_task_variance": 0.25757575757575757,
+      "protocol_model_calls": 4190,
+      "protocol_model_cost_usd": 2.368728048,
+      "reward_between_task_variance": 3.6760461760461762,
+      "reward_mean_per_block": 1.106060606060606,
+      "reward_sum": 73.0,
+      "reward_within_task_variance": 0.19696969696969696,
+      "sandbox_reference_cny": 3.725946795797102,
+      "strategy": "cost_aware_contrastive",
+      "success_failure_pairs": 37.0,
+      "successes": 73,
+      "successful_task_seed_blocks": 19,
+      "task_seed_success_rate": 0.2878787878787879
+    }
+  ],
+  "totals": {
+    "action_calls": 20872,
+    "action_usd": 12.272782191,
+    "actions": 1980,
+    "completed_configs": 120,
+    "failures": 1554,
+    "pairs": 174,
+    "physical_dedup_calls": 21664,
+    "physical_dedup_usd": 12.71805609,
+    "protocol_calls": 22456,
+    "protocol_usd": 13.163329989,
+    "successes": 426,
+    "tasks_with_nonzero_pairs": 12,
+    "unique_prefix_calls": 792,
+    "unique_prefix_usd": 0.445273899
+  }
+}

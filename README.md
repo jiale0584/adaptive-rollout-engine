@@ -1,10 +1,10 @@
 # Adaptive Rollout Engine for Agentic RL
 
-Adaptive Rollout Engine is a research runtime for long-horizon coding agents built around:
+Adaptive Rollout Engine is a research runtime for optimizing rollout sampling and exploration for agentic RL data collection, without training policy parameters. It is built around:
 
 - Stateful branching from rehydratable agent checkpoints
 - Counterfactual prefix value estimation from real environment outcomes
-- Budget-aware fixed and adaptive rollout allocation
+- Budget-aware fixed, adaptive, and contrastive rollout allocation
 
 The current integration targets SWE-bench Pro V2, Harbor, Modal or Alibaba Agent Sandbox, mini-swe-agent, and DeepSeek Flash. It records repository state, conversation state, runtime budget state, trajectories, patches, rewards, pristine regrades, and cost metadata.
 
@@ -23,15 +23,23 @@ Implemented:
 9. Root Sampling through the same Controller budget, retry, cleanup, pristine-regrade, and result path as Fixed and Adaptive.
 10. Reproducible Alibaba environment preparation with image-reference provenance, template/sandbox startup, empty-patch verifier smoke checks, and finite cleanup.
 11. Four-development-task, matched 20-call Prefix Value evidence with task-group evaluation and a frozen three-strategy held-out comparison protocol.
-12. TRACE-style and cost-aware reward-contrast allocation with exact small-budget enumeration, online tree-backed updates, explicit trajectory lineage, and RL-oriented proxy metrics in `are-controller-run-v0.3`.
+12. TRACE-style two-stage and cost-aware reward-contrast allocation with exact small-space enumeration, auditable fallback allocation, explicit trajectory lineage, and RL-oriented proxy metrics.
 
-The prior local Ansible baseline and two fixed branches each received rollout and pristine-regrade reward `1.0`. These are local experiment results, not a broad benchmark claim. Raw runs are intentionally excluded from Git because they contain large trajectories, sandbox artifacts, and local paths.
+Final r3 status: 120 valid configurations over 22 tasks, three seeds, and five strategies; 1,980 admitted actions produced 426 successes, 1,554 valid failures, and 174 grouped success-failure pairs. Adaptive and Fixed produced the most successes, while Root produced the most pairs and highest protocol pair efficiency. TRACE and Cost-aware did not establish superiority; all formal evaluation checkpoints used a constant cold-start estimator, and no RL parameter training occurred.
 
 The first 12-continuation prefix-value pilot is summarized in `docs/pilot-001-summary.md`. It produced six valid all-success outcomes and six infrastructure failures, so its estimator results are explicitly exploratory and do not establish generalization.
 
 The four-development-task evidence, restore incident audit, leakage analysis, and frozen held-out protocol are recorded in `docs/multitask-prefix-values-001.md`.
 
 Not implemented yet: Failure Localization and Counterfactual Recovery.
+
+## Evidence
+
+- [Authoritative TRACE v0.7.1-r3 offline report](docs/formal-comparison-trace-v0.7.1-r3-results.md)
+- [Architecture and trust boundaries](docs/architecture-overview.md)
+- [Portfolio case study](docs/portfolio-case-study.md)
+- [Generated formal result evidence](evidence/expanded-comparison-trace-v0.7.1-r3/)
+- [Evidence directory guide](evidence/README.md)
 
 ## Architecture
 
@@ -319,4 +327,4 @@ It verifies checkpoint identity sharing, branch count, reward aggregation, exclu
 
 ## Roadmap
 
-The next stage is heterogeneous Step 3/7/12 checkpoint preparation and replicated crossed-budget collection for Controller evaluation. Root/Fixed/Adaptive now share budget controls and a result schema, but a comparative performance claim still requires matched replicated runs on the frozen task split.
+The next evidence target is replicated development support for task- and checkpoint-specific value and cost estimates, followed by a separately frozen comparison that can test estimator differentiation instead of global cold-start behavior. Any policy-training study and downstream RL evaluation remain separate future work.

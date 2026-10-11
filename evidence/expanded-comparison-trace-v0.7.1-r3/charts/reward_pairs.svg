@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560">
+<rect width="100%" height="100%" fill="#fbfaf7"/>
+<text x="480" y="32" text-anchor="middle" font-family="sans-serif" font-size="21" font-weight="700">Reward and contrastive pairs by strategy</text>
+<text transform="translate(22 249) rotate(-90)" text-anchor="middle" font-family="sans-serif" font-size="13">count</text>
+<line x1="88" y1="432" x2="936" y2="432" stroke="#ddd8cf"/>
+<text x="80" y="436" text-anchor="end" font-family="monospace" font-size="11">0</text>
+<line x1="88" y1="358.8" x2="936" y2="358.8" stroke="#ddd8cf"/>
+<text x="80" y="362.8" text-anchor="end" font-family="monospace" font-size="11">26.8</text>
+<line x1="88" y1="285.6" x2="936" y2="285.6" stroke="#ddd8cf"/>
+<text x="80" y="289.6" text-anchor="end" font-family="monospace" font-size="11">53.7</text>
+<line x1="88" y1="212.4" x2="936" y2="212.4" stroke="#ddd8cf"/>
+<text x="80" y="216.4" text-anchor="end" font-family="monospace" font-size="11">80.5</text>
+<line x1="88" y1="139.2" x2="936" y2="139.2" stroke="#ddd8cf"/>
+<text x="80" y="143.2" text-anchor="end" font-family="monospace" font-size="11">107</text>
+<line x1="88" y1="66" x2="936" y2="66" stroke="#ddd8cf"/>
+<text x="80" y="70" text-anchor="end" font-family="monospace" font-size="11">134</text>
+<rect x="141.18" y="282" width="29.24" height="150" fill="#2463a7"><title>reward: 55</title></rect>
+<rect x="175.18" y="238.364" width="29.24" height="193.636" fill="#d06b32"><title>pairs: 71</title></rect>
+<text transform="translate(172.8 444) rotate(35)" text-anchor="start" font-family="sans-serif" font-size="11">root_uniform</text>
+<rect x="310.78" y="107.455" width="29.24" height="324.545" fill="#2463a7"><title>reward: 119</title></rect>
+<rect x="344.78" y="396.545" width="29.24" height="35.4545" fill="#d06b32"><title>pairs: 13</title></rect>
+<text transform="translate(342.4 444) rotate(35)" text-anchor="start" font-family="sans-serif" font-size="11">fixed_branching</text>
+<rect x="480.38" y="99.2727" width="29.24" height="332.727" fill="#2463a7"><title>reward: 122</title></rect>
+<rect x="514.38" y="361.091" width="29.24" height="70.9091" fill="#d06b32"><title>pairs: 26</title></rect>
+<text transform="translate(512 444) rotate(35)" text-anchor="start" font-family="sans-serif" font-size="11">success_oriented_adaptive</text>
+<rect x="649.98" y="276.545" width="29.24" height="155.455" fill="#2463a7"><title>reward: 57</title></rect>
+<rect x="683.98" y="358.364" width="29.24" height="73.6364" fill="#d06b32"><title>pairs: 27</title></rect>
+<text transform="translate(681.6 444) rotate(35)" text-anchor="start" font-family="sans-serif" font-size="11">trace_contrastive</text>
+<rect x="819.58" y="232.909" width="29.24" height="199.091" fill="#2463a7"><title>reward: 73</title></rect>
+<rect x="853.58" y="331.091" width="29.24" height="100.909" fill="#d06b32"><title>pairs: 37</title></rect>
+<text transform="translate(851.2 444) rotate(35)" text-anchor="start" font-family="sans-serif" font-size="11">cost_aware_contrastive</text>
+<rect x="88" y="536" width="12" height="12" fill="#2463a7"/>
+<text x="105" y="547" font-family="sans-serif" font-size="11">reward</text>
+<rect x="278" y="536" width="12" height="12" fill="#d06b32"/>
+<text x="295" y="547" font-family="sans-serif" font-size="11">pairs</text>
+</svg>
