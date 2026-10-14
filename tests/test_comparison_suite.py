@@ -163,6 +163,7 @@ def completed_result(config: dict) -> dict:
                 }
             )
     total = config["total_budget"]
+    action_count = len(observations)
     return {
         "schema_version": (
             "are-controller-run-v0.4"
@@ -180,11 +181,11 @@ def completed_result(config: dict) -> dict:
         "initial_total_budget": total,
         "remaining_budget": {
             **total,
-            "model_calls": total["model_calls"] - 18,
-            "cost_usd": total["cost_usd"] - 0.18,
-            "wall_seconds": total["wall_seconds"] - 180,
+            "model_calls": total["model_calls"] - action_count,
+            "cost_usd": total["cost_usd"] - action_count * 0.01,
+            "wall_seconds": total["wall_seconds"] - action_count * 10,
         },
-        "completed_actions": 18,
+        "completed_actions": action_count,
         "failed_actions": 0,
         "infrastructure_failures": [],
         "observations": observations,
@@ -415,6 +416,11 @@ class ComparisonSuiteTest(unittest.TestCase):
         self.assertEqual(canary_manifest["unit_count"], 3)
         self.assertEqual(plan_protocol(canary_protocol)["endpoint_actions"], 18)
         self.assertEqual(canary_manifest["global_budget"]["model_calls"], 216)
+        canary_unit = canary_manifest["units"][0]
+        canary_config = json.loads(Path(canary_unit["config_path"]).read_text())
+        canary_result_path = self.root / "canary-result.json"
+        canary_result_path.write_text(json.dumps(completed_result(canary_config)))
+        validate_completion(canary_result_path, canary_config)
 
     def test_run_uses_atomic_ledger_and_skips_only_valid_finals(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

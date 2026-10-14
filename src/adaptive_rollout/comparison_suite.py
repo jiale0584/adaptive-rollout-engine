@@ -421,6 +421,7 @@ def _unit_config(
         common["formal_protocol_revision"] = "TRACE-v0.7.1-infrastructure-exclusion"
     elif protocol["schema_version"] == SUBSET_PROTOCOL_SCHEMA_VERSION:
         common["formal_protocol_revision"] = "Agentic-RL-three-strategy-v1"
+        common["protocol_role"] = protocol["protocol_role"]
     root_tasks = [
         {"candidate_id": f"task-{index:02d}", "task_id": task}
         for index, task in enumerate(tasks, 1)
@@ -765,7 +766,12 @@ def validate_completion(
     observations = result.get("observations") or []
     _require(len(observations) == config["max_actions"], "Controller result has an invalid observation count")
     tasks = set(config.get("root_tasks") and [row["task_id"] for row in config["root_tasks"]] or [row["task_id"] for row in config["candidates"]])
-    _require({row.get("task_id") for row in observations} == tasks and len(tasks) in {2, 3}, "Controller result does not cover every evaluation task")
+    expected_task_counts = {1} if config.get("protocol_role") == "canary" else {2, 3}
+    _require(
+        {row.get("task_id") for row in observations} == tasks
+        and len(tasks) in expected_task_counts,
+        "Controller result does not cover every evaluation task",
+    )
     initial = result.get("initial_total_budget") or {}
     for key in HARD_BUDGET_KEYS:
         _require(float(initial.get(key, -1)) == float(config["total_budget"][key]), f"Controller result initial {key} mismatch")
