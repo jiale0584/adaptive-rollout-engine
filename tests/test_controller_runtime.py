@@ -13,6 +13,8 @@ from unittest.mock import patch
 from adaptive_rollout.controller import BudgetValueEstimate, RemainingBudget
 from adaptive_rollout.controller_runtime import run_controller
 from adaptive_rollout.dataset import DATASET_SCHEMA_VERSION, checkpoint_fingerprint
+from adaptive_rollout.estimator import LogisticPredictor
+from adaptive_rollout.features import PREFIX_FEATURE_NAMES
 from adaptive_rollout.runner import ContinuationFailure
 
 
@@ -285,6 +287,23 @@ class ControllerRuntimeTest(unittest.TestCase):
             estimator = unittest.mock.Mock()
             estimator.estimate.return_value = estimate
             estimator.to_dict.return_value = {"type": "fixture"}
+            predictor = LogisticPredictor(
+                intercept=0.0,
+                coefficients={name: 0.0 for name in PREFIX_FEATURE_NAMES},
+                means={name: 0.0 for name in PREFIX_FEATURE_NAMES},
+                scales={name: 1.0 for name in PREFIX_FEATURE_NAMES},
+                l2=1.0,
+                iterations=1,
+                training_successes=1,
+                training_continuations=2,
+            )
+            model_path = root / "runtime-model.json"
+            model_path.write_text(
+                json.dumps(
+                    {"model_version": "fixture-v1", "logistic": predictor.to_dict()}
+                )
+            )
+            model_sha256 = hashlib.sha256(model_path.read_bytes()).hexdigest()
             config = {
                 "experiment_id": "trace-runtime-test",
                 "output_dir": str(root / "output"),
@@ -296,6 +315,10 @@ class ControllerRuntimeTest(unittest.TestCase):
                 "post_rollout_wall_reserve_seconds": 5,
                 "max_actions": 1,
                 "evidence_sources": [{"path": str(root), "role": "formal_continuation"}],
+                "logistic_model": {
+                    "path": str(model_path),
+                    "sha256": model_sha256,
+                },
                 "candidates": [
                     {
                         "candidate_id": "candidate",
@@ -309,7 +332,7 @@ class ControllerRuntimeTest(unittest.TestCase):
             ), patch(
                 "adaptive_rollout.controller_runtime.SmoothedEmpiricalBudgetEstimator.from_sources",
                 return_value=estimator,
-            ), patch(
+            ) as estimator_factory, patch(
                 "adaptive_rollout.controller_runtime.run_checkpoint_continuation",
                 return_value=(summary, root / "rollout", root / "regrade"),
             ) as run, patch(
@@ -319,6 +342,14 @@ class ControllerRuntimeTest(unittest.TestCase):
                 output = run_controller(config, config_base=root)
             result = json.loads(output.read_text())
             run.assert_called_once()
+            loaded_predictor = estimator_factory.call_args.kwargs["predictor"]
+            self.assertIsInstance(loaded_predictor, LogisticPredictor)
+            self.assertEqual(
+                estimator_factory.call_args.kwargs["predictor_version"], "fixture-v1"
+            )
+            query = estimator.estimate.call_args.args[0]
+            self.assertEqual(set(query.checkpoint_features), set(PREFIX_FEATURE_NAMES))
+            estimator.observe.assert_called_once()
             self.assertEqual(result["strategy"], "trace_contrastive")
             self.assertEqual(len(result["trajectory_tree"]["edges"]), 1)
             self.assertEqual(

@@ -4,13 +4,18 @@ import hashlib
 import json
 import math
 import statistics
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from adaptive_rollout.controller import BudgetValueEstimate, RemainingBudget
 from adaptive_rollout.dataset import DATASET_SCHEMA_VERSION
-from adaptive_rollout.estimator import ConstantPredictor, EstimatorUnavailable
+from adaptive_rollout.estimator import (
+    ConstantPredictor,
+    EstimatorUnavailable,
+    LogisticPredictor,
+)
 
 
 FORMAL_EVIDENCE_ROLE = "formal_continuation"
@@ -34,6 +39,7 @@ class BudgetQuery:
     model: str
     sampling_config: dict[str, Any]
     budget: RemainingBudget
+    checkpoint_features: dict[str, float] | None = None
 
 
 class SmoothedEmpiricalBudgetEstimator:
@@ -45,6 +51,9 @@ class SmoothedEmpiricalBudgetEstimator:
         *,
         prior_strength: float = 2.0,
         admitted_roles: tuple[str, ...] = (FORMAL_EVIDENCE_ROLE,),
+        predictor: LogisticPredictor | None = None,
+        predictor_version: str | None = None,
+        predictor_sha256: str | None = None,
     ) -> None:
         if prior_strength <= 0:
             raise ValueError("prior_strength must be greater than zero")
@@ -62,6 +71,11 @@ class SmoothedEmpiricalBudgetEstimator:
         self.prior_alpha = 0.5 + self.constant.probability * prior_strength
         self.prior_beta = 0.5 + (1.0 - self.constant.probability) * prior_strength
         self.records = admitted
+        self.initial_observation_count = len(admitted)
+        self.predictor = predictor
+        self.predictor_version = predictor_version
+        self.predictor_sha256 = predictor_sha256
+        self._online_observation_ids: set[str] = set()
         self.excluded_evidence_counts: dict[str, int] = {}
         for row in records:
             role = row["evidence_role"]
@@ -77,6 +91,9 @@ class SmoothedEmpiricalBudgetEstimator:
         *,
         prior_strength: float = 2.0,
         allowed_task_ids: set[str] | None = None,
+        predictor: LogisticPredictor | None = None,
+        predictor_version: str | None = None,
+        predictor_sha256: str | None = None,
     ) -> "SmoothedEmpiricalBudgetEstimator":
         records: list[dict[str, Any]] = []
         seen: set[tuple[Any, ...]] = set()
@@ -110,7 +127,51 @@ class SmoothedEmpiricalBudgetEstimator:
                     raise ValueError(f"Duplicate continuation observation: {identity}")
                 seen.add(identity)
                 records.append({**row, "evidence_role": source.role})
-        return cls(records, prior_strength=prior_strength)
+        return cls(
+            records,
+            prior_strength=prior_strength,
+            predictor=predictor,
+            predictor_version=predictor_version,
+            predictor_sha256=predictor_sha256,
+        )
+
+    def observe(
+        self,
+        query: BudgetQuery,
+        *,
+        reward: float,
+        incremental_calls: int,
+        incremental_cost_usd: float,
+        observation_id: str,
+    ) -> None:
+        if reward not in (0, 0.0, 1, 1.0):
+            raise ValueError("Budget estimator requires binary rewards in {0, 1}")
+        if incremental_calls < 0 or incremental_cost_usd < 0:
+            raise ValueError("Observed continuation usage must be nonnegative")
+        if observation_id in self._online_observation_ids:
+            return
+        self._online_observation_ids.add(observation_id)
+        self.records.append(
+            {
+                "evidence_role": FORMAL_EVIDENCE_ROLE,
+                "evidence_origin": "online_controller_observation",
+                "observation_id": observation_id,
+                "task_id": query.task_id,
+                "checkpoint_fingerprint": query.checkpoint_fingerprint,
+                "model": query.model,
+                "sampling_config": query.sampling_config,
+                "budget_config": {
+                    "remaining_api_calls": query.budget.model_calls,
+                    "remaining_cost_usd": query.budget.cost_usd,
+                    "remaining_wall_seconds": query.budget.wall_seconds,
+                },
+                "value_reward": reward,
+                "incremental": {
+                    "api_calls": incremental_calls,
+                    "cost_usd": incremental_cost_usd,
+                },
+            }
+        )
 
     @staticmethod
     def _policy_matches(row: dict[str, Any], query: BudgetQuery) -> bool:
@@ -138,10 +199,19 @@ class SmoothedEmpiricalBudgetEstimator:
         exact = [
             row for row in checkpoint_rows if self._budget_matches(row, query.budget)
         ]
+        fallback_reason = None
+        prediction_model_version = None
         if exact:
             evidence = exact
             evidence_weight = 1.0
-            source = "exact_checkpoint_budget"
+            source = (
+                "exact_checkpoint_budget_with_online_observation"
+                if any(
+                    row.get("evidence_origin") == "online_controller_observation"
+                    for row in exact
+                )
+                else "exact_checkpoint_budget"
+            )
             direct_count = len(exact)
             borrowed_count = 0
         elif checkpoint_rows:
@@ -164,6 +234,17 @@ class SmoothedEmpiricalBudgetEstimator:
         mean = alpha / (alpha + beta)
         variance = alpha * beta / ((alpha + beta) ** 2 * (alpha + beta + 1))
         margin = 1.959963984540054 * math.sqrt(variance)
+        if not exact and self.predictor is not None and query.checkpoint_features is not None:
+            mean = self.predictor.predict_features(query.checkpoint_features)
+            margin = 1.0
+            source = "logistic_checkpoint_features"
+            prediction_model_version = self.predictor_version
+        elif not exact:
+            fallback_reason = (
+                "checkpoint_features_unavailable"
+                if self.predictor is not None
+                else "logistic_model_not_configured"
+            )
 
         supported_calls = sorted(
             {
@@ -196,6 +277,8 @@ class SmoothedEmpiricalBudgetEstimator:
             applicable_call_range=(supported_calls[0], supported_calls[-1])
             if supported_calls
             else None,
+            prediction_model_version=prediction_model_version,
+            fallback_reason=fallback_reason,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -206,6 +289,19 @@ class SmoothedEmpiricalBudgetEstimator:
             "prior_alpha": self.prior_alpha,
             "prior_beta": self.prior_beta,
             "constant_baseline": self.constant.to_dict(),
-            "formal_observations": len(self.records),
+            "formal_observations": self.initial_observation_count,
+            "online_observations": len(self.records) - self.initial_observation_count,
             "excluded_evidence_counts": self.excluded_evidence_counts,
+            "feature_predictor": (
+                {
+                    "type": self.predictor.name,
+                    "version": self.predictor_version,
+                    "sha256": self.predictor_sha256,
+                    "feature_schema_version": self.predictor.to_dict()[
+                        "feature_schema_version"
+                    ],
+                }
+                if self.predictor is not None
+                else None
+            ),
         }

@@ -38,6 +38,8 @@ class BudgetValueEstimate:
     successes: float = 0.0
     borrowed_sample_count: int = 0
     applicable_call_range: tuple[int, int] | None = None
+    prediction_model_version: str | None = None
+    fallback_reason: str | None = None
 
 
 @dataclass(frozen=True)

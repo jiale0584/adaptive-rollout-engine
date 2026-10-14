@@ -163,6 +163,25 @@ class EstimatorTest(unittest.TestCase):
                 ]
             )
 
+    def test_logistic_artifact_round_trip_and_validation(self) -> None:
+        examples = [
+            make_example("task-a", "one", (1, 0), offset=1),
+            make_example("task-b", "two", (0, 0), offset=2),
+        ]
+        predictor = LogisticPredictor.fit(examples, iterations=10)
+        loaded = LogisticPredictor.from_dict(predictor.to_dict())
+        self.assertAlmostEqual(loaded.predict(examples[0]), predictor.predict(examples[0]))
+
+        invalid = predictor.to_dict()
+        invalid["scales"] = {**invalid["scales"], "prefix_api_calls": 0.0}
+        with self.assertRaisesRegex(ValueError, "scales"):
+            LogisticPredictor.from_dict(invalid)
+
+        invalid = predictor.to_dict()
+        invalid["coefficients"] = {"prefix_api_calls": 1.0}
+        with self.assertRaisesRegex(ValueError, "feature schema"):
+            LogisticPredictor.from_dict(invalid)
+
     def test_metrics_and_degenerate_auroc(self) -> None:
         examples = [
             make_example("task", "one", (1, 1), offset=1),

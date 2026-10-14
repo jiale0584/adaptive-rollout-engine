@@ -198,6 +198,65 @@ class LogisticPredictor:
         return exp_value / (1.0 + exp_value)
 
     @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> "LogisticPredictor":
+        if payload.get("type") != "logistic":
+            raise ValueError("Estimator artifact is not a logistic model")
+        if payload.get("feature_schema_version") != FEATURE_SCHEMA_VERSION:
+            raise ValueError("Unsupported logistic feature schema")
+
+        def finite_number(name: str, value: Any) -> float:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError(f"Logistic {name} must be numeric")
+            result = float(value)
+            if not math.isfinite(result):
+                raise ValueError(f"Logistic {name} must be finite")
+            return result
+
+        def feature_map(name: str) -> dict[str, float]:
+            raw = payload.get(name)
+            if not isinstance(raw, dict) or set(raw) != set(PREFIX_FEATURE_NAMES):
+                raise ValueError(
+                    f"Logistic {name} must exactly match the feature schema"
+                )
+            return {
+                feature: finite_number(f"{name}.{feature}", raw[feature])
+                for feature in PREFIX_FEATURE_NAMES
+            }
+
+        coefficients = feature_map("coefficients")
+        means = feature_map("means")
+        scales = feature_map("scales")
+        if any(value <= 0 for value in scales.values()):
+            raise ValueError("Logistic feature scales must be greater than zero")
+
+        def nonnegative_integer(name: str) -> int:
+            value = payload.get(name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"Logistic {name} must be a nonnegative integer")
+            return value
+
+        iterations = nonnegative_integer("iterations")
+        training_successes = nonnegative_integer("training_successes")
+        training_continuations = nonnegative_integer("training_continuations")
+        if training_successes > training_continuations:
+            raise ValueError(
+                "Logistic training_successes exceeds training_continuations"
+            )
+        l2 = finite_number("l2", payload.get("l2"))
+        if l2 < 0:
+            raise ValueError("Logistic l2 must be nonnegative")
+        return cls(
+            intercept=finite_number("intercept", payload.get("intercept")),
+            coefficients=coefficients,
+            means=means,
+            scales=scales,
+            l2=l2,
+            iterations=iterations,
+            training_successes=training_successes,
+            training_continuations=training_continuations,
+        )
+
+    @classmethod
     def fit(
         cls,
         examples: list[PrefixExample],
@@ -265,9 +324,21 @@ class LogisticPredictor:
         )
 
     def predict(self, example: PrefixExample) -> float:
+        return self.predict_features(example.features)
+
+    def predict_features(self, features: dict[str, float]) -> float:
+        if set(features) != set(PREFIX_FEATURE_NAMES):
+            raise ValueError("Prediction features must exactly match the feature schema")
+        if any(
+            isinstance(features[name], bool)
+            or not isinstance(features[name], (int, float))
+            or not math.isfinite(float(features[name]))
+            for name in PREFIX_FEATURE_NAMES
+        ):
+            raise ValueError("Prediction features must be finite numeric values")
         score = self.intercept + sum(
             self.coefficients[name]
-            * (example.features[name] - self.means[name])
+            * (features[name] - self.means[name])
             / self.scales[name]
             for name in PREFIX_FEATURE_NAMES
         )

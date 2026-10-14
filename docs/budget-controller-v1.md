@@ -40,7 +40,7 @@ Aggregate input/output token balances are updated from trajectory usage at each 
 
 `V(s, b) = P(success | checkpoint state s, remaining budget b)`
 
-It uses only completed, binary, explicitly admitted `formal_continuation` records. Dataset paths carry an explicit evidence role. The acceptance configuration includes the prior Step 7 diagnostic dataset as `diagnostic_continuation`; its two records are counted as excluded and never enter the posterior. Sampling 003 stop-time Patch regrades are not continuation files and are not loaded.
+Its frozen prior uses only completed, binary, explicitly admitted `formal_continuation` records. Dataset paths carry an explicit evidence role. The acceptance configuration includes the prior Step 7 diagnostic dataset as `diagnostic_continuation`; its two records are counted as excluded and never enter the posterior. Sampling 003 stop-time Patch regrades are not continuation files and are not loaded. During a Controller run, newly verified binary outcomes are added as run-local exact evidence after completion and are replayed from persisted observations on resume.
 
 The estimator reuses the existing `ConstantPredictor` as its global prevalence baseline. A Beta posterior adds Jeffreys pseudo-counts and configurable prior strength, so one observed success never becomes probability 1. It returns:
 
@@ -52,11 +52,22 @@ The estimator reuses the existing `ConstantPredictor` as its global prevalence b
 - observed applicable call range;
 - expected incremental model cost.
 
-Exact cells match task, checkpoint fingerprint, model, complete sampling configuration, call limit, cost limit, and wall limit. Model was added to the offline budget-table grouping key to prevent accidental cross-model pooling. If exact data is absent, other budgets for the same checkpoint/model/sampling policy receive only 0.25 evidence weight. A previously unseen evolved checkpoint uses the global constant cold start.
+Exact cells match task, checkpoint fingerprint, model, complete sampling configuration, call limit, cost limit, and wall limit. Model was added to the offline budget-table grouping key to prevent accidental cross-model pooling. If exact data is absent, an optional hash-pinned Logistic artifact predicts from the checkpoint-visible feature schema while the empirical records still supply expected cost and support metadata. Without a configured model or complete features, other-budget and global-constant fallbacks remain available and record an explicit fallback reason.
 
 The current formal history contains 18 observations: 8 successes and 10 failures. The Constant baseline is `0.4444`. This is a runtime signal, not a calibrated predictor; only two task repositories are represented.
 
-Logistic and LLM Critic implementations remain available but are not trained or used by this controller run.
+The decision estimate records the probability source, model version, fallback reason, direct and borrowed sample counts, and expected cost. Exact empirical evidence, including run-local observations, takes precedence over Logistic output. LLM Critic remains offline-only.
+
+An exploratory run enables the checked artifact explicitly; formal runs require the same SHA-256 pin:
+
+```json
+"logistic_model": {
+  "path": "../evidence/posthoc-prefix-estimator-v1/runtime_model.json",
+  "sha256": "08b4a54cb0e7eaa27c8ec460120780760dc34df998cd69c7ca0b315851c21375"
+}
+```
+
+That artifact is a full-data post-hoc fit. It is suitable for integration replay and future preregistered shadow use, not evaluation on the r3 observations that trained it. Predictive claims remain based on the separate leave-one-repository-out results.
 
 ## Allocation Strategies
 

@@ -32,6 +32,7 @@ from adaptive_rollout.controller import (
 )
 from adaptive_rollout.contrastive import IncrementalActionCost
 from adaptive_rollout.dataset import checkpoint_fingerprint
+from adaptive_rollout.estimator import LogisticPredictor
 from adaptive_rollout.features import extract_prefix_features
 from adaptive_rollout.runner import (
     ContinuationFailure,
@@ -371,16 +372,44 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
     requires_estimator = strategy_name in estimator_strategies and (
         not root_mode or config.get("formal_protocol")
     )
+    predictor = None
+    predictor_version = None
+    predictor_sha256 = None
+    raw_predictor = config.get("logistic_model")
+    if raw_predictor is not None and requires_estimator:
+        predictor_path = Path(raw_predictor["path"]).expanduser()
+        if not predictor_path.is_absolute():
+            predictor_path = config_base / predictor_path
+        predictor_path = predictor_path.resolve()
+        predictor_bytes = predictor_path.read_bytes()
+        predictor_sha256 = hashlib.sha256(predictor_bytes).hexdigest()
+        expected_hash = raw_predictor.get("sha256")
+        if expected_hash is not None and predictor_sha256 != expected_hash:
+            raise ValueError(f"Logistic model hash mismatch for {predictor_path}")
+        predictor_payload = json.loads(predictor_bytes)
+        predictor = LogisticPredictor.from_dict(
+            predictor_payload.get("logistic", predictor_payload)
+        )
+        predictor_version = predictor_payload.get("model_version") or raw_predictor.get(
+            "version"
+        )
+        if not predictor_version:
+            raise ValueError("Logistic model requires a model_version")
     if config.get("formal_protocol") and requires_estimator:
         if not task_allowlist:
             raise ValueError("Formal Adaptive runs require estimator_task_allowlist")
         if not sources or any(source.sha256 is None for source in sources):
             raise ValueError("Formal Adaptive runs require hash-pinned evidence sources")
+        if raw_predictor is not None and raw_predictor.get("sha256") is None:
+            raise ValueError("Formal Adaptive runs require a hash-pinned logistic model")
     estimator = (
         SmoothedEmpiricalBudgetEstimator.from_sources(
             sources,
             prior_strength=float(config.get("prior_strength", 2.0)),
             allowed_task_ids=set(task_allowlist) if task_allowlist is not None else None,
+            predictor=predictor,
+            predictor_version=str(predictor_version) if predictor_version is not None else None,
+            predictor_sha256=predictor_sha256,
         )
         if requires_estimator
         else None
@@ -796,6 +825,23 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
         )
         candidate = candidates[observation["candidate_id"]]
         candidate.rewards.append(float(observation["reward"]))
+        if estimator is not None and observation["action"] != "root":
+            estimator.observe(
+                BudgetQuery(
+                    task_id=candidate.task_id,
+                    checkpoint_fingerprint=str(observation["origin_fingerprint"]),
+                    model=model,
+                    sampling_config=dict(observation.get("sampling_config") or sampling),
+                    budget=_budget(observation["budget"]),
+                ),
+                reward=float(observation["reward"]),
+                incremental_calls=int(observation["incremental_calls"]),
+                incremental_cost_usd=float(observation["incremental_cost_usd"]),
+                observation_id=str(
+                    observation.get("experiment_identity")
+                    or f"{experiment_id}:{observation['decision_index']}"
+                ),
+            )
         if observation["action"] in {"branch", "root"}:
             candidate.branch_count += 1
         else:
@@ -976,6 +1022,7 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                                 model=model,
                                 sampling_config=sampling,
                                 budget=action_budget,
+                                checkpoint_features=features,
                             )
                         )
                         if estimator is not None
@@ -1624,6 +1671,20 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                     "remaining_budget_after": asdict(remaining),
                 }
                 observations.append(observation)
+                if estimator is not None and row.action != "root":
+                    estimator.observe(
+                        BudgetQuery(
+                            task_id=candidate.task_id,
+                            checkpoint_fingerprint=row.fingerprint,
+                            model=model,
+                            sampling_config=sampling,
+                            budget=row.budget,
+                        ),
+                        reward=reward,
+                        incremental_calls=int(summary["incremental_calls"]),
+                        incremental_cost_usd=float(observation["incremental_cost_usd"]),
+                        observation_id=row.experiment_identity,
+                    )
                 row.decision_record.update(
                     {"status": "completed", "completed_at": completed_at, "observation": observation}
                 )
