@@ -122,12 +122,21 @@ jobs:
           RUN set -euo pipefail; \
               export PATH=/root/.local/bin:$PATH; \
               rm -rf /root/.cache/uv /root/.local/share/uv/tools/mini-swe-agent /root/.local/bin/mini-swe-agent; \
-              apk add --no-cache build-base cargo; \
+              if command -v apk >/dev/null; then \
+                apk add --no-cache build-base cargo; \
+                cleanup='apk del build-base cargo'; \
+              elif command -v apt-get >/dev/null; then \
+                apt-get update; \
+                DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cargo; \
+                cleanup='apt-get purge -y build-essential cargo && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*'; \
+              else \
+                echo 'Unsupported package manager' >&2; exit 1; \
+              fi; \
               uv tool install --no-cache --python 3.12 "mini-swe-agent==${AGENT_VERSION}" --with litellm --with orjson --with fastapi --with 'pydantic==2.10.6' --with 'pydantic-core==2.27.2'; \
               uv pip install --no-cache --reinstall --no-binary pydantic-core --python /root/.local/share/uv/tools/mini-swe-agent/bin/python 'pydantic-core==2.27.2'; \
               mini-swe-agent --help >/dev/null; \
               /root/.local/share/uv/tools/mini-swe-agent/bin/python -c 'from minisweagent.agents.interactive import InteractiveAgent'; \
-              apk del build-base cargo
+              eval "$cleanup"
           ENV PATH="/root/.local/bin:${PATH}"
           EOF
           image="$ACR_REGISTRY/swe-bench_pro-v2:$TARGET_TAG"
