@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import csv
 import hashlib
 import json
 import shutil
@@ -11,6 +12,7 @@ from typing import Any
 
 from adaptive_rollout.budget_estimator import EvidenceSource, SmoothedEmpiricalBudgetEstimator
 from adaptive_rollout.checkpoint import load_checkpoint
+from adaptive_rollout.estimator import LogisticPredictor
 
 
 SUITE_SCHEMA_VERSION = "are-comparison-suite-materialization-v0.1"
@@ -26,6 +28,8 @@ STRATEGIES = (
     "trace_contrastive",
     "cost_aware_contrastive",
 )
+THREE_STRATEGY_SUBSET = STRATEGIES[:3]
+SUBSET_PROTOCOL_SCHEMA_VERSION = "are-algorithm-comparison-suite-v0.8"
 GLOBAL_BUDGET = {"model_calls": 3240, "cost_usd": 8.10, "wall_seconds": 486000.0}
 HARD_BUDGET_KEYS = (
     "model_calls",
@@ -60,10 +64,24 @@ def _require(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
-def validate_inputs(protocol_path: Path, checkpoint_root: Path) -> dict[str, Any]:
-    """Validate the frozen protocol and every prepared formal checkpoint."""
+def _newline_hash(values: list[str]) -> str:
+    contents = "".join(f"{value}\n" for value in sorted(values))
+    return hashlib.sha256(contents.encode()).hexdigest()
+
+
+def _active_strategies(protocol: dict[str, Any]) -> tuple[str, ...]:
+    if protocol.get("schema_version") != SUBSET_PROTOCOL_SCHEMA_VERSION:
+        return STRATEGIES
+    active = tuple(protocol.get("active_strategies") or ())
+    _require(
+        active == THREE_STRATEGY_SUBSET,
+        "v0.8 active_strategies must be Root, Fixed, and Adaptive in frozen order",
+    )
+    return active
+
+
+def _validate_protocol(protocol_path: Path) -> tuple[dict[str, Any], Path, tuple[str, ...]]:
     protocol_path = protocol_path.expanduser().resolve()
-    checkpoint_root = checkpoint_root.expanduser().resolve()
     protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
     _require(
         protocol.get("schema_version")
@@ -72,28 +90,176 @@ def validate_inputs(protocol_path: Path, checkpoint_root: Path) -> dict[str, Any
             "are-algorithm-comparison-suite-v0.6",
             "are-algorithm-comparison-suite-v0.7",
             "are-algorithm-comparison-suite-v0.7.1",
+            SUBSET_PROTOCOL_SCHEMA_VERSION,
         },
         "Unsupported comparison protocol schema",
     )
+    seeds = protocol.get("replicate_seeds") or []
+    tasks = protocol.get("evaluation_task_ids") or []
+    steps = (protocol.get("shared") or {}).get("checkpoint_steps")
+    active = _active_strategies(protocol)
+    subset = protocol.get("schema_version") == SUBSET_PROTOCOL_SCHEMA_VERSION
+    role = protocol.get("protocol_role", "formal")
+    if subset:
+        _require(role in {"formal", "canary"}, "v0.8 protocol_role must be formal or canary")
+        expected_seed_count = 3 if role == "formal" else 1
+        expected_task_count = 3 if role == "formal" else 1
+        _require(
+            len(seeds) == expected_seed_count and len(set(seeds)) == len(seeds),
+            f"v0.8 {role} protocol has an invalid seed count",
+        )
+        _require(
+            len(tasks) == expected_task_count and len(set(tasks)) == len(tasks),
+            f"v0.8 {role} protocol has an invalid evaluation task count",
+        )
+        _require(
+            tuple(protocol.get("strategies") or {}) == active,
+            "v0.8 strategy definitions must exactly match active_strategies",
+        )
+        _require(
+            protocol.get("formal_unit_count") == len(active) * len(seeds),
+            "v0.8 formal_unit_count does not match strategies times seeds",
+        )
+        selection = protocol.get("task_selection") or {}
+        _require(selection.get("task_ids") == tasks, "v0.8 task selection does not match evaluation tasks")
+        _require(
+            selection.get("task_ids_sha256") == _newline_hash(tasks),
+            "v0.8 task selection hash mismatch",
+        )
+        estimator = protocol.get("adaptive_estimator") or {}
+        training = estimator.get("training_data") or {}
+        training_ids = list(training.get("task_ids") or [])
+        _require(bool(training_ids), "v0.8 requires explicit estimator training task IDs")
+        _require(
+            training.get("task_ids_sha256") == _newline_hash(training_ids),
+            "Estimator training task ID hash mismatch",
+        )
+        _require(
+            not set(tasks).intersection(training_ids),
+            "Evaluation tasks overlap Logistic training tasks",
+        )
+        training_path = (protocol_path.parent / training["path"]).resolve()
+        _require(_file_hash(training_path) == training["sha256"], "Estimator training data hash mismatch")
+        with training_path.open(encoding="utf-8", newline="") as stream:
+            observed_training_ids = sorted({row["task_id"] for row in csv.DictReader(stream)})
+        _require(observed_training_ids == sorted(training_ids), "Estimator training task inventory mismatch")
+        model = estimator.get("logistic_model") or {}
+        model_path = (protocol_path.parent / model["path"]).resolve()
+        _require(_file_hash(model_path) == model["sha256"], "Logistic model hash mismatch")
+        model_payload = json.loads(model_path.read_text(encoding="utf-8"))
+        _require(model_payload.get("model_version") == model["model_version"], "Logistic model version mismatch")
+        LogisticPredictor.from_dict(model_payload.get("logistic", model_payload))
+        if role == "canary":
+            parent = protocol.get("parent_protocol") or {}
+            parent_path = (protocol_path.parent / parent["path"]).resolve()
+            _require(_file_hash(parent_path) == parent["sha256"], "Canary parent protocol hash mismatch")
+            parent_payload = json.loads(parent_path.read_text(encoding="utf-8"))
+            _require(parent_payload.get("protocol_role") == "formal", "Canary parent is not formal")
+            _require(tasks == parent_payload["evaluation_task_ids"][:1], "Canary must use the first parent task")
+            _require(seeds == parent_payload["replicate_seeds"][:1], "Canary must use the first parent seed")
+            _require(tuple(parent_payload["active_strategies"]) == active, "Canary strategies differ from parent")
+            _require(protocol["strategies"] == parent_payload["strategies"], "Canary strategy parameters differ from parent")
+            _require(
+                protocol["adaptive_estimator"] == parent_payload["adaptive_estimator"],
+                "Canary estimator differs from parent",
+            )
+            canary_shared = protocol["shared"]
+            parent_shared = parent_payload["shared"]
+            for key in (
+                "model",
+                "sampling",
+                "sandbox_provider",
+                "verifier",
+                "checkpoint_steps",
+                "max_concurrent_rollouts",
+                "max_action_retries",
+                "checkpoint_action_budget",
+                "root_action_budget",
+            ):
+                _require(canary_shared[key] == parent_shared[key], f"Canary shared {key} differs from parent")
+            scale = len(parent_payload["evaluation_task_ids"])
+            for budget_name in ("total_budget", "prefix_budget"):
+                for key in HARD_BUDGET_KEYS:
+                    _require(
+                        float(canary_shared[budget_name][key]) * scale
+                        == float(parent_shared[budget_name][key]),
+                        f"Canary {budget_name}.{key} does not scale from parent",
+                    )
+    else:
+        _require(len(seeds) == 3 and len(set(seeds)) == 3, "Protocol must define exactly three unique seeds")
+        expected_task_counts = {2, 3} if protocol.get("schema_version") == "are-algorithm-comparison-suite-v0.7.1" else {3}
+        _require(len(tasks) in expected_task_counts and len(set(tasks)) == len(tasks), "Protocol has an invalid evaluation task count")
+        _require(set(protocol.get("strategies") or {}) == set(STRATEGIES), "Protocol must define exactly the five frozen strategies")
+        _require(protocol.get("formal_unit_count") == 15, "Protocol formal_unit_count must be 15")
+    _require(steps == [3, 7, 12], "Protocol checkpoint_steps must be [3, 7, 12]")
+    shared = protocol["shared"]
+    _require(shared.get("max_actions") == 6 * len(tasks), "Protocol max_actions must be six per task")
+    if subset:
+        expected_global = {
+            key: float(shared["total_budget"][key]) * protocol["formal_unit_count"]
+            for key in HARD_BUDGET_KEYS
+        }
+        _require(protocol.get("global_budget") == expected_global, "v0.8 global budget mismatch")
+        projection = protocol.get("budget_projection") or {}
+        task_seeds = len(tasks) * len(seeds)
+        endpoint_actions = task_seeds * len(active) * 6
+        endpoint_calls = task_seeds * 6 * (
+            int(shared["root_action_budget"]["model_calls"])
+            + 2 * int(shared["checkpoint_action_budget"]["model_calls"])
+        )
+        preparation_calls = task_seeds * int(shared["root_action_budget"]["model_calls"])
+        preparation_attempts = int(projection.get("preparation_max_attempts", 0))
+        _require(preparation_attempts >= 1, "v0.8 preparation_max_attempts must be positive")
+        expected_projection = {
+            "endpoint_actions": endpoint_actions,
+            "physical_calls_clean": endpoint_calls + preparation_calls,
+            "physical_calls_hard_limit": endpoint_calls
+            + preparation_attempts * preparation_calls,
+            "protocol_accounted_calls": endpoint_calls + 2 * preparation_calls,
+        }
+        for key, expected in expected_projection.items():
+            _require(projection.get(key) == expected, f"v0.8 {key} projection mismatch")
+        _require(
+            projection["protocol_accounted_calls"] == protocol["global_budget"]["model_calls"],
+            "v0.8 protocol call projection does not equal global hard budget",
+        )
+    else:
+        for key, cap in GLOBAL_BUDGET.items():
+            expected = float(shared["total_budget"][key]) * protocol["formal_unit_count"]
+            scaled_cap = float(cap) * len(tasks) / 3
+            _require(abs(expected - scaled_cap) <= 1e-12, f"Protocol-derived global {key} cap mismatch")
+    return protocol, protocol_path, active
+
+
+def plan_protocol(protocol_path: Path) -> dict[str, Any]:
+    """Return the frozen no-execution plan for a protocol."""
+    protocol, resolved, active = _validate_protocol(protocol_path)
+    return {
+        "protocol_path": str(resolved),
+        "protocol_sha256": _file_hash(resolved),
+        "protocol_role": protocol.get("protocol_role", "legacy_formal"),
+        "strategies": list(active),
+        "tasks": list(protocol["evaluation_task_ids"]),
+        "seeds": list(protocol["replicate_seeds"]),
+        "unit_count": protocol["formal_unit_count"],
+        "endpoint_actions": 6
+        * len(protocol["evaluation_task_ids"])
+        * len(protocol["replicate_seeds"])
+        * len(active),
+        "global_budget": protocol.get("global_budget"),
+        "budget_projection": protocol.get("budget_projection"),
+        "paid_execution_started": False,
+    }
+
+
+def validate_inputs(protocol_path: Path, checkpoint_root: Path) -> dict[str, Any]:
+    """Validate the frozen protocol and every prepared formal checkpoint."""
+    checkpoint_root = checkpoint_root.expanduser().resolve()
+    protocol, protocol_path, _ = _validate_protocol(protocol_path)
     seeds = protocol.get("replicate_seeds")
     tasks = protocol.get("evaluation_task_ids")
     steps = (protocol.get("shared") or {}).get("checkpoint_steps")
-    _require(len(seeds or []) == 3 and len(set(seeds)) == 3, "Protocol must define exactly three unique seeds")
-    expected_task_counts = {2, 3} if protocol.get("schema_version") == "are-algorithm-comparison-suite-v0.7.1" else {3}
-    _require(len(tasks or []) in expected_task_counts and len(set(tasks)) == len(tasks), "Protocol has an invalid evaluation task count")
-    _require(steps == [3, 7, 12], "Protocol checkpoint_steps must be [3, 7, 12]")
-    _require(
-        set(protocol.get("strategies") or {}) == set(STRATEGIES),
-        "Protocol must define exactly the five frozen strategies",
-    )
-    _require(protocol.get("formal_unit_count") == 15, "Protocol formal_unit_count must be 15")
-
     shared = protocol["shared"]
-    _require(shared.get("max_actions") == 6 * len(tasks), "Protocol max_actions must be six per task")
-    for key, cap in GLOBAL_BUDGET.items():
-        expected = float(shared["total_budget"][key]) * protocol["formal_unit_count"]
-        scaled_cap = float(cap) * len(tasks) / 3
-        _require(abs(expected - scaled_cap) <= 1e-12, f"Protocol-derived global {key} cap mismatch")
     inventory: list[dict[str, Any]] = []
     preparations: list[dict[str, Any]] = []
     expected_preparations = {
@@ -253,6 +419,8 @@ def _unit_config(
         common["formal_protocol_revision"] = "TRACE-v0.7-frozen-expanded-comparison"
     elif protocol["schema_version"] == "are-algorithm-comparison-suite-v0.7.1":
         common["formal_protocol_revision"] = "TRACE-v0.7.1-infrastructure-exclusion"
+    elif protocol["schema_version"] == SUBSET_PROTOCOL_SCHEMA_VERSION:
+        common["formal_protocol_revision"] = "Agentic-RL-three-strategy-v1"
     root_tasks = [
         {"candidate_id": f"task-{index:02d}", "task_id": task}
         for index, task in enumerate(tasks, 1)
@@ -303,6 +471,13 @@ def _unit_config(
         "estimator_task_allowlist": protocol["development_task_ids"],
         "prior_strength": protocol["adaptive_estimator"]["prior_strength"],
     }
+    if protocol["schema_version"] == SUBSET_PROTOCOL_SCHEMA_VERSION:
+        model = protocol["adaptive_estimator"]["logistic_model"]
+        estimator_fields["logistic_model"] = {
+            "path": str((protocol_path.parent / model["path"]).resolve()),
+            "sha256": model["sha256"],
+            "version": model["model_version"],
+        }
     if strategy_name == "fixed_branching":
         common.update(
             {
@@ -383,15 +558,23 @@ def materialize_suite(
             (swebench_root / "v2" / "tasks" / task_id).is_dir(),
             f"SWE-bench evaluation task is missing: {task_id}",
         )
+        if protocol["schema_version"] == SUBSET_PROTOCOL_SCHEMA_VERSION:
+            expected_hash = protocol["task_selection"]["task_file_sha256"][task_id]
+            _require(
+                _file_hash(swebench_root / "v2" / "tasks" / task_id / "task.toml")
+                == expected_hash,
+                f"SWE-bench evaluation task hash mismatch: {task_id}",
+            )
     estimator = _estimator(protocol, protocol_path)
     revised = protocol["schema_version"] in {
         "are-algorithm-comparison-suite-v0.6",
         "are-algorithm-comparison-suite-v0.7",
         "are-algorithm-comparison-suite-v0.7.1",
+        SUBSET_PROTOCOL_SCHEMA_VERSION,
     }
     units: list[dict[str, Any]] = []
     configs: list[dict[str, Any]] = []
-    for strategy in STRATEGIES:
+    for strategy in _active_strategies(protocol):
         for seed in protocol["replicate_seeds"]:
             config = _unit_config(
                 strategy_name=strategy,
@@ -458,6 +641,10 @@ def materialize_suite(
         "unit_count": len(units),
         "units": units,
     }
+    if protocol["schema_version"] == SUBSET_PROTOCOL_SCHEMA_VERSION:
+        manifest["active_strategies"] = list(_active_strategies(protocol))
+        manifest["protocol_role"] = protocol["protocol_role"]
+        manifest["logistic_model"] = protocol["adaptive_estimator"]["logistic_model"]
     if protocol["schema_version"] == "are-algorithm-comparison-suite-v0.6":
         carry = protocol.get("carry_over") or {}
         source_manifest = (protocol_path.parent / carry["source_manifest"]).resolve()
@@ -736,6 +923,7 @@ def run_suite(
     controller_command: str = "are-run-controller",
     max_parallel_units: int = 1,
     max_units: int | None = None,
+    authorize_paid_execution: bool = False,
 ) -> Path:
     _require(1 <= max_parallel_units <= 10, "max_parallel_units must be between 1 and 10")
     _require(max_units is None or max_units > 0, "max_units must be greater than zero")
@@ -743,14 +931,29 @@ def run_suite(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     revised = manifest.get("schema_version") == REVISED_SUITE_SCHEMA_VERSION
     _require(revised or manifest.get("schema_version") == SUITE_SCHEMA_VERSION, "Unsupported materialization manifest")
-    _require(manifest.get("unit_count") == 15 and len(manifest.get("units") or []) == 15, "Materialized suite must contain exactly 15 units")
+    protocol_path = Path(manifest["protocol_path"])
+    _require(_file_hash(protocol_path) == manifest["protocol_sha256"], "Materialized protocol hash mismatch")
+    protocol, _, active_strategies = _validate_protocol(protocol_path)
+    if protocol["schema_version"] == SUBSET_PROTOCOL_SCHEMA_VERSION:
+        _require(
+            authorize_paid_execution,
+            "v0.8 execution requires explicit paid-execution authorization",
+        )
+    expected_units = len(active_strategies) * len(protocol["replicate_seeds"])
+    _require(
+        manifest.get("unit_count") == expected_units
+        and len(manifest.get("units") or []) == expected_units,
+        f"Materialized suite must contain exactly {expected_units} units",
+    )
     expected_global = dict(GLOBAL_BUDGET)
     if revised:
-        first_config = json.loads(Path(manifest["units"][0]["config_path"]).read_text(encoding="utf-8"))
-        expected_global = {key: float(first_config["total_budget"][key]) * 15 for key in HARD_BUDGET_KEYS}
-    _require(manifest.get("global_budget") == expected_global, "Materialized suite global budget does not match the frozen 15-unit cap")
+        expected_global = {
+            key: sum(float(unit["unit_budget"][key]) for unit in manifest["units"])
+            for key in HARD_BUDGET_KEYS
+        }
+    _require(manifest.get("global_budget") == expected_global, "Materialized suite global budget mismatch")
     _require(
-        len({unit.get("suite_unit_id") for unit in manifest["units"]}) == 15,
+        len({unit.get("suite_unit_id") for unit in manifest["units"]}) == expected_units,
         "Materialized suite unit IDs must be unique",
     )
     suite_sha256 = manifest["suite_sha256"]
@@ -953,10 +1156,11 @@ def main() -> None:
     protocol_default, checkpoints_default = _defaults()
     parser = argparse.ArgumentParser(description="Validate, materialize, and run the frozen comparison suite.")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    for name in ("validate", "materialize"):
+    for name in ("validate", "materialize", "plan"):
         child = subparsers.add_parser(name)
         child.add_argument("--protocol", type=Path, default=protocol_default)
-        child.add_argument("--checkpoints", type=Path, default=checkpoints_default)
+        if name != "plan":
+            child.add_argument("--checkpoints", type=Path, default=checkpoints_default)
         if name == "materialize":
             child.add_argument("--out", type=Path, required=True)
             child.add_argument("--swebench-root", type=Path, required=True)
@@ -965,6 +1169,7 @@ def main() -> None:
     run_parser.add_argument("--controller-command", default="are-run-controller")
     run_parser.add_argument("--max-parallel-units", type=int, default=1)
     run_parser.add_argument("--max-units", type=int)
+    run_parser.add_argument("--authorize-paid-execution", action="store_true")
     recover_parser = subparsers.add_parser("recover")
     recover_parser.add_argument("--manifest", type=Path, required=True)
     args = parser.parse_args()
@@ -973,6 +1178,8 @@ def main() -> None:
         print(json.dumps({"checkpoint_inventory_sha256": validated["inventory"]["checkpoint_inventory_sha256"], "checkpoint_count": len(validated["inventory"]["checkpoints"])}, sort_keys=True))
     elif args.command == "materialize":
         print(materialize_suite(args.protocol, args.checkpoints, args.out, args.swebench_root))
+    elif args.command == "plan":
+        print(json.dumps(plan_protocol(args.protocol), indent=2, sort_keys=True))
     elif args.command == "run":
         print(
             run_suite(
@@ -980,6 +1187,7 @@ def main() -> None:
                 controller_command=args.controller_command,
                 max_parallel_units=args.max_parallel_units,
                 max_units=args.max_units,
+                authorize_paid_execution=args.authorize_paid_execution,
             )
         )
     else:

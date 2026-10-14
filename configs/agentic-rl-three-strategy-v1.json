@@ -1,0 +1,132 @@
+{
+  "schema_version": "are-algorithm-comparison-suite-v0.8",
+  "protocol_role": "formal",
+  "status": "frozen_pre_execution_pending_authorization",
+  "suite_id": "agentic-rl-three-strategy-v1",
+  "experiment_id_prefix": "agentic-rl-three-strategy-v1",
+  "frozen_at": "2026-10-14",
+  "active_strategies": [
+    "root_uniform",
+    "fixed_branching",
+    "success_oriented_adaptive"
+  ],
+  "development_task_ids": [
+    "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+    "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+    "instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6",
+    "instance_internetarchive__openlibrary-111347e9583372e8ef91c82e0612ea437ae3a9c9-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59"
+  ],
+  "evaluation_task_ids": [
+    "instance_element-hq__element-web-ec0f940ef0e8e3b61078f145f34dc40d1938e6c5-vnan",
+    "instance_ansible__ansible-5260527c4a71bfed99d803e687dd19619423b134-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+    "instance_gravitational__teleport-b8fbb2d1e90ffcde88ed5fe9920015c1be075788-vee9b09fb20c43af7e520f57e9239bbcf46b7113d"
+  ],
+  "replicate_seeds": [20261015, 20261016, 20261017],
+  "formal_unit_count": 9,
+  "task_selection": {
+    "method": "minimum known model-result exposure, then pre-existing salted SHA-256 order; reward values not read",
+    "selection_domain": "are-v0.9-pilot-task-selection-v1",
+    "selection_salt": "822ebd27d7e1663d5e1715f73a7a188717e24bf0e04a5527261c716d98e85cff",
+    "task_ids": [
+      "instance_element-hq__element-web-ec0f940ef0e8e3b61078f145f34dc40d1938e6c5-vnan",
+      "instance_ansible__ansible-5260527c4a71bfed99d803e687dd19619423b134-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "instance_gravitational__teleport-b8fbb2d1e90ffcde88ed5fe9920015c1be075788-vee9b09fb20c43af7e520f57e9239bbcf46b7113d"
+    ],
+    "task_ids_sha256": "ed9f4256dadfce6d2d2974ac2b4c354b032038d969ebfe60d51902357b225b5c",
+    "distinct_repositories": true,
+    "local_are_reward_overlap": 0,
+    "logistic_training_task_overlap": 0,
+    "known_external_result_index_exposure_counts": [0, 4, 6],
+    "global_reward_unobserved_claimed": false,
+    "task_file_sha256": {
+      "instance_element-hq__element-web-ec0f940ef0e8e3b61078f145f34dc40d1938e6c5-vnan": "61e3358aa32e54647bf6010bbeff8d6a7fafdfa6b9894de7a32af2d734eb6044",
+      "instance_ansible__ansible-5260527c4a71bfed99d803e687dd19619423b134-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5": "c7e1c59e668d3821f6d1e692271c8352f5d3026ed962ede3ff948fbcfcf4d139",
+      "instance_gravitational__teleport-b8fbb2d1e90ffcde88ed5fe9920015c1be075788-vee9b09fb20c43af7e520f57e9239bbcf46b7113d": "13c3082da149bbf85d6cffc75632db5a51259fad861f376017cdceaaf0fe99a8"
+    }
+  },
+  "shared": {
+    "model": "deepseek/deepseek-flash",
+    "sampling": {"temperature": 0.7, "max_tokens": 8192},
+    "sandbox_provider": "alibaba-e2b",
+    "verifier": "SWE-bench Pro task verifier with pristine patch replay",
+    "checkpoint_steps": [3, 7, 12],
+    "max_actions": 18,
+    "max_concurrent_rollouts": 2,
+    "max_action_retries": 1,
+    "total_budget": {"model_calls": 216, "cost_usd": 0.54, "wall_seconds": 32400, "input_tokens": 21000000, "output_tokens": 2100000, "max_output_tokens_per_call": 8192},
+    "prefix_budget": {"model_calls": 36, "cost_usd": 0.09, "wall_seconds": 5400, "input_tokens": 3000000, "output_tokens": 294912},
+    "checkpoint_action_budget": {"model_calls": 10, "cost_usd": 0.025, "wall_seconds": 1500, "input_tokens": 1000000, "output_tokens": 81920, "max_output_tokens_per_call": 8192},
+    "root_action_budget": {"model_calls": 12, "cost_usd": 0.03, "wall_seconds": 1800, "input_tokens": 1000000, "output_tokens": 98304, "max_output_tokens_per_call": 8192}
+  },
+  "global_budget": {"model_calls": 1944.0, "cost_usd": 4.86, "wall_seconds": 291600.0, "input_tokens": 189000000.0, "output_tokens": 18900000.0},
+  "budget_projection": {
+    "endpoint_actions": 162,
+    "preparation_max_attempts": 2,
+    "physical_calls_clean": 1836,
+    "physical_calls_hard_limit": 1944,
+    "protocol_accounted_calls": 1944,
+    "model_cost_protocol_hard_limit_usd": 4.86,
+    "physical_cost_clean_soft_target_usd": 4.59,
+    "physical_reuse": "one prepared prefix per task-seed is reused by Fixed and Adaptive",
+    "comparison_charge": "measured prefix usage is charged independently to Fixed and Adaptive"
+  },
+  "strategies": {
+    "root_uniform": {"runtime_strategy": "root", "candidate_origin": "root", "action_budget": "shared.root_action_budget", "plan": "six root actions per task, interleaved"},
+    "fixed_branching": {"runtime_strategy": "fixed", "candidate_origin": "checkpoint", "action_budget": "shared.checkpoint_action_budget", "plan": "two branches per Step 3/7/12 checkpoint per task"},
+    "success_oriented_adaptive": {"runtime_strategy": "adaptive", "candidate_origin": "checkpoint", "action_budget": "shared.checkpoint_action_budget", "stop_on_success": false}
+  },
+  "adaptive_estimator": {
+    "prior_strength": 2.0,
+    "task_allowlist": "development_task_ids",
+    "evidence_sources": [
+      {"path": "../evidence/prefix-values-sampling-004-budget-20", "role": "formal_continuation", "continuations_sha256": "5431414c95acae1ffb7d977f7de60fc0ee96680b92a27dc8cf3a51f36866bd28"},
+      {"path": "../evidence/multitask-prefix-values-002", "role": "formal_continuation", "continuations_sha256": "900f51e9ff98bd63cff4b4a0bd78b3a0e64db4d9b3b5ec23e0720ed7e45d1374"}
+    ],
+    "logistic_model": {
+      "path": "../evidence/posthoc-prefix-estimator-v1/runtime_model.json",
+      "sha256": "08b4a54cb0e7eaa27c8ec460120780760dc34df998cd69c7ca0b315851c21375",
+      "model_version": "posthoc-prefix-logistic-v1-full-r3-fixed"
+    },
+    "training_data": {
+      "path": "../evidence/posthoc-prefix-estimator-v1/runtime_model_training_tasks.csv",
+      "sha256": "53451536a3750a5984438ebb5ad2a3eb469e66155f462233ba0b57921a3bcf09",
+      "task_ids_sha256": "e6065b3438a1878aa629fc08c2a0e7ebb958df995c763adbf82aed052058beea",
+      "task_ids": [
+        "instance_NodeBB__NodeBB-1ea9481af6125ffd6da0592ed439aa62af0bca11-vd59a5728dfc977f44533186ace531248c2917516",
+        "instance_NodeBB__NodeBB-be43cd25974681c9743d424238b7536c357dc8d3-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e",
+        "instance_ansible__ansible-106909db8b730480615f4a33de0eb5b710944e78-v0f01c69f1e2528b935359cfe578530722bca2c59",
+        "instance_ansible__ansible-9a21e247786ebd294dafafca1105fcd770ff46c6-v67cdaa49f89b34e42b69d5b7830b3c3ad3d8803f",
+        "instance_ansible__ansible-cd473dfb2fdbc97acf3293c134b21cbbcfa89ec3-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+        "instance_element-hq__element-web-44b98896a79ede48f5ad7ff22619a39d5f6ff03c-vnan",
+        "instance_element-hq__element-web-cf3c899dd1f221aa1a1f4c5a80dffc05b9c21c85-vnan",
+        "instance_element-hq__element-web-dae13ac8522fc6d41e64d1ac6e3174486fdcce0c-vnan",
+        "instance_flipt-io__flipt-524f277313606f8cd29b299617d6565c01642e15",
+        "instance_flipt-io__flipt-6fe76d024ee0c50ddb09c86f4ae0bd4c208fd65f",
+        "instance_future-architect__vuls-cc63a0eccfdd318e67c0a6edeffc7bf09b6025c0",
+        "instance_gravitational__teleport-af5e2517de7d18406b614e413aca61c319312171-vee9b09fb20c43af7e520f57e9239bbcf46b7113d",
+        "instance_gravitational__teleport-fb0ab2b9b771377a689fd0d0374777c251e58bbf",
+        "instance_internetarchive__openlibrary-798a582540019363d14b2090755cc7b89a350788-v430f20c722405e462d9ef44dee7d34c41e76fe7a",
+        "instance_internetarchive__openlibrary-fdbc0d8f418333c7e575c40b661b582c301ef7ac-v13642507b4fc1f8d234172bf8129942da2c2ca26",
+        "instance_navidrome__navidrome-3982ba725883e71d4e3e618c61d5140eeb8d850a",
+        "instance_navidrome__navidrome-55730514ea59d5f1d0b8e3f8745569c29bdbf7b4",
+        "instance_navidrome__navidrome-b3980532237e57ab15b2b93c49d5cd5b2d050013",
+        "instance_qutebrowser__qutebrowser-0fc6d1109d041c69a68a896db87cf1b8c194cef7-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+        "instance_qutebrowser__qutebrowser-85b867fe8d4378c8e371f055c70452f546055854-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+        "instance_qutebrowser__qutebrowser-8cd06741bb56cdca49f5cdc0542da97681154315-v5149fcda2a9a6fe1d35dfed1bade1444a11ef271",
+        "instance_tutao__tutanota-51818218c6ae33de00cbea3a4d30daac8c34142e-vc4e41fd0029957297843cb9dec4a25c7c756f029"
+      ]
+    }
+  },
+  "comparison_rules": {
+    "same_tasks_model_verifier_global_budget": true,
+    "online_visibility": "only completed actions in the same run update subsequent estimates",
+    "future_formal_rewards_for_prior_estimation": "forbidden",
+    "canary_task_or_parameter_reselection": "forbidden",
+    "infrastructure_or_verifier_failure_reward": null,
+    "unused_budget": "reported, never converted into synthetic actions or rewards"
+  },
+  "authorization_gate": {
+    "explicitly_approved": false,
+    "paid_execution_allowed": false
+  }
+}

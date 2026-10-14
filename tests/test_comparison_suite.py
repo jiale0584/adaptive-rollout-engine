@@ -13,6 +13,7 @@ from adaptive_rollout.comparison_suite import (
     audit_usage,
     initialize_revised_ledger,
     materialize_suite,
+    plan_protocol,
     run_suite,
     validate_completion,
     validate_inputs,
@@ -71,8 +72,8 @@ def write_checkpoint_fixture(
     (path / "manifest.json").write_text(json.dumps(manifest))
 
 
-def write_checkpoint_tree(root: Path) -> None:
-    protocol = json.loads(PROTOCOL.read_text())
+def write_checkpoint_tree(root: Path, protocol_path: Path = PROTOCOL) -> None:
+    protocol = json.loads(protocol_path.read_text())
     shared = protocol["shared"]
     for seed in protocol["replicate_seeds"]:
         for task_id in protocol["evaluation_task_ids"]:
@@ -204,6 +205,82 @@ class ComparisonSuiteTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.temporary.cleanup()
 
+    def write_subset_protocol(
+        self, *, role: str = "formal", parent: Path | None = None
+    ) -> Path:
+        protocol = json.loads(
+            (ROOT / "configs" / "agentic-rl-three-strategy-v1.json").read_text()
+        )
+        protocol["protocol_role"] = role
+        protocol["suite_id"] = f"fixture-{role}"
+        protocol["experiment_id_prefix"] = f"fixture-{role}"
+        protocol["evaluation_task_ids"] = json.loads(PROTOCOL.read_text())[
+            "evaluation_task_ids"
+        ]
+        protocol["replicate_seeds"] = [20261009, 20261010, 20261011]
+        if role == "canary":
+            protocol["evaluation_task_ids"] = protocol["evaluation_task_ids"][:1]
+            protocol["replicate_seeds"] = protocol["replicate_seeds"][:1]
+            protocol["formal_unit_count"] = 3
+            protocol["shared"]["max_actions"] = 6
+            protocol["shared"]["total_budget"] = {
+                "model_calls": 72,
+                "cost_usd": 0.18,
+                "wall_seconds": 10800,
+                "input_tokens": 7000000,
+                "output_tokens": 700000,
+                "max_output_tokens_per_call": 8192,
+            }
+            protocol["shared"]["prefix_budget"] = {
+                "model_calls": 12,
+                "cost_usd": 0.03,
+                "wall_seconds": 1800,
+                "input_tokens": 1000000,
+                "output_tokens": 98304,
+            }
+            protocol["global_budget"] = {
+                "model_calls": 216.0,
+                "cost_usd": 0.54,
+                "wall_seconds": 32400.0,
+                "input_tokens": 21000000.0,
+                "output_tokens": 2100000.0,
+            }
+            protocol["budget_projection"].update(
+                {
+                    "endpoint_actions": 18,
+                    "physical_calls_clean": 204,
+                    "physical_calls_hard_limit": 216,
+                    "protocol_accounted_calls": 216,
+                }
+            )
+            assert parent is not None
+            protocol["parent_protocol"] = {
+                "path": str(parent),
+                "sha256": hashlib.sha256(parent.read_bytes()).hexdigest(),
+            }
+        tasks = protocol["evaluation_task_ids"]
+        protocol["task_selection"]["task_ids"] = tasks
+        protocol["task_selection"]["task_ids_sha256"] = hashlib.sha256(
+            "".join(f"{task}\n" for task in sorted(tasks)).encode()
+        ).hexdigest()
+        task_hashes = {}
+        for task in tasks:
+            task_path = self.swebench_root / "v2" / "tasks" / task / "task.toml"
+            task_path.parent.mkdir(parents=True, exist_ok=True)
+            task_path.write_bytes(b"fixture")
+            task_hashes[task] = hashlib.sha256(task_path.read_bytes()).hexdigest()
+        protocol["task_selection"]["task_file_sha256"] = task_hashes
+        for source in protocol["adaptive_estimator"]["evidence_sources"]:
+            source["path"] = str(
+                (ROOT / "configs" / source["path"]).resolve()
+            )
+        for key in ("logistic_model", "training_data"):
+            value = protocol["adaptive_estimator"][key]
+            value["path"] = str((ROOT / "configs" / value["path"]).resolve())
+        path = self.root / f"{role}-protocol.json"
+        path.write_text(json.dumps(protocol))
+        return path
+
     def test_validates_frozen_checkpoint_inventory(self) -> None:
         validated = validate_inputs(PROTOCOL, self.checkpoints)
         inventory = validated["inventory"]
@@ -265,6 +342,79 @@ class ComparisonSuiteTest(unittest.TestCase):
                     config["checkpoint_inventory_sha256"],
                     first["checkpoint_inventory_sha256"],
                 )
+
+    def test_materializes_three_strategy_subset_and_canary(self) -> None:
+        formal_protocol = self.write_subset_protocol()
+        formal_checkpoints = self.root / "formal-checkpoints"
+        write_checkpoint_tree(formal_checkpoints, formal_protocol)
+        formal_suite = self.root / "formal-suite"
+        manifest_path = materialize_suite(
+            formal_protocol, formal_checkpoints, formal_suite, self.swebench_root
+        )
+        manifest = json.loads(manifest_path.read_text())
+        self.assertEqual(manifest["unit_count"], 9)
+        self.assertEqual(
+            manifest["active_strategies"],
+            [
+                "root_uniform",
+                "fixed_branching",
+                "success_oriented_adaptive",
+            ],
+        )
+        self.assertEqual(manifest["global_budget"]["model_calls"], 1944)
+        configs = [
+            json.loads(Path(unit["config_path"]).read_text())
+            for unit in manifest["units"]
+        ]
+        self.assertEqual(
+            {config["strategy"] for config in configs}, {"root", "fixed", "adaptive"}
+        )
+        adaptive = next(
+            config for config in configs if config["strategy"] == "adaptive"
+        )
+        self.assertFalse(adaptive["strategy_config"]["stop_on_success"])
+        self.assertEqual(
+            adaptive["logistic_model"]["sha256"],
+            "08b4a54cb0e7eaa27c8ec460120780760dc34df998cd69c7ca0b315851c21375",
+        )
+        self.assertEqual(plan_protocol(formal_protocol)["endpoint_actions"], 162)
+        with self.assertRaisesRegex(ValueError, "paid-execution authorization"):
+            run_suite(manifest_path, controller_command="fake-controller")
+
+        def controller(command, check):
+            self.assertFalse(check)
+            config = json.loads(Path(command[2]).read_text())
+            output = Path(config["output_dir"]) / "controller_run.json"
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(json.dumps(completed_result(config)))
+            return unittest.mock.Mock(returncode=0)
+
+        with patch(
+            "adaptive_rollout.comparison_suite.subprocess.run",
+            side_effect=controller,
+        ):
+            summary_path = run_suite(
+                manifest_path,
+                controller_command="fake-controller",
+                authorize_paid_execution=True,
+            )
+        self.assertEqual(json.loads(summary_path.read_text())["completed_units"], 9)
+
+        canary_protocol = self.write_subset_protocol(
+            role="canary", parent=formal_protocol
+        )
+        canary_checkpoints = self.root / "canary-checkpoints"
+        write_checkpoint_tree(canary_checkpoints, canary_protocol)
+        canary_manifest_path = materialize_suite(
+            canary_protocol,
+            canary_checkpoints,
+            self.root / "canary-suite",
+            self.swebench_root,
+        )
+        canary_manifest = json.loads(canary_manifest_path.read_text())
+        self.assertEqual(canary_manifest["unit_count"], 3)
+        self.assertEqual(plan_protocol(canary_protocol)["endpoint_actions"], 18)
+        self.assertEqual(canary_manifest["global_budget"]["model_calls"], 216)
 
     def test_run_uses_atomic_ledger_and_skips_only_valid_finals(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
