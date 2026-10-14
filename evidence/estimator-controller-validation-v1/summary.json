@@ -1,0 +1,2461 @@
+{
+  "controller_replay": {
+    "blocks": 66,
+    "candidate_actions": "branch only; generated child continuations excluded",
+    "causal_claim_allowed": false,
+    "changed_examples": [
+      {
+        "initial_action_changed": true,
+        "policies": {
+          "constant_cold_start": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.792003769052303
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.794003769052303
+                },
+                "step-0012": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.795503769052303
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0012: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T12:17:09.069120+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.0052495860000000005,
+                "observation_id": "v0.7-b01:v0.7-b01-v0.7.1-fixed_branching-seed-20261009:decision-005",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0012",
+              "selected_score": 0.795503769052303,
+              "selected_step": 12
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008894051596153847,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7932185909176876
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008894051596153847,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7952185909176877
+                },
+                "step-0012": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.0052495860000000005,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4493040994802608
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0007: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T12:14:30.088039+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.0044926259999999996,
+                "observation_id": "v0.7-b01:v0.7-b01-v0.7.1-fixed_branching-seed-20261009:decision-004",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0007",
+              "selected_score": 0.7952185909176877,
+              "selected_step": 7
+            }
+          ],
+          "loro_logistic_empirical": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.3009671026484742,
+                  "sample_count": 0,
+                  "score": 0.6656760743984741
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.443272310107224,
+                  "sample_count": 0,
+                  "score": 0.809981281857224
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.060740721068774386,
+                  "sample_count": 0,
+                  "score": 0.4289496928187744
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0007: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T12:14:30.088039+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.0044926259999999996,
+                "observation_id": "v0.7-b01:v0.7-b01-v0.7.1-fixed_branching-seed-20261009:decision-004",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0007",
+              "selected_score": 0.809981281857224,
+              "selected_step": 7
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.008835823903846154,
+                  "probability": 0.3009671026484742,
+                  "sample_count": 0,
+                  "score": 0.6671238070330895
+                },
+                "step-0007": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.0044926259999999996,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4508319394802608
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.008835823903846154,
+                  "probability": 0.060740721068774386,
+                  "sample_count": 0,
+                  "score": 0.43039742545338977
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T12:12:31.946129+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.004466202000000001,
+                "observation_id": "v0.7-b01:v0.7-b01-v0.7.1-fixed_branching-seed-20261009:decision-003",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.6671238070330895,
+              "selected_step": 3
+            }
+          ]
+        },
+        "repository_id": "gravitational__teleport",
+        "seed": 20261009,
+        "suite_id": "v0.7-b01",
+        "task_id": "instance_gravitational__teleport-af5e2517de7d18406b614e413aca61c319312171-vee9b09fb20c43af7e520f57e9239bbcf46b7113d"
+      },
+      {
+        "initial_action_changed": true,
+        "policies": {
+          "constant_cold_start": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.792003769052303
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.794003769052303
+                },
+                "step-0012": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.795503769052303
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0012: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T12:17:42.408629+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.004844802000000001,
+                "observation_id": "v0.7-b01:v0.7-b01-v0.7.1-fixed_branching-seed-20261011:decision-005",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0012",
+              "selected_score": 0.795503769052303,
+              "selected_step": 12
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008862914365384614,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7933431398407645
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008862914365384614,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7953431398407645
+                },
+                "step-0012": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.004844802000000001,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4509232354802608
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0007: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T12:15:31.883681+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.005203104000000002,
+                "observation_id": "v0.7-b01:v0.7-b01-v0.7.1-fixed_branching-seed-20261011:decision-004",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0007",
+              "selected_score": 0.7953431398407645,
+              "selected_step": 7
+            }
+          ],
+          "loro_logistic_empirical": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.17074405868793338,
+                  "sample_count": 0,
+                  "score": 0.5354530304379334
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.14075070670596931,
+                  "sample_count": 0,
+                  "score": 0.5074596784559693
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.03437422709277885,
+                  "sample_count": 0,
+                  "score": 0.4025831988427788
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T12:13:06.199364+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.004530155999999999,
+                "observation_id": "v0.7-b01:v0.7-b01-v0.7.1-fixed_branching-seed-20261011:decision-003",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.5354530304379334,
+              "selected_step": 3
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.004530155999999999,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4486818194802608
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.008838710826923077,
+                  "probability": 0.14075070670596931,
+                  "sample_count": 0,
+                  "score": 0.508895863398277
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.008838710826923077,
+                  "probability": 0.03437422709277885,
+                  "sample_count": 0,
+                  "score": 0.40401938378508656
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0007: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T12:15:31.883681+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.005203104000000002,
+                "observation_id": "v0.7-b01:v0.7-b01-v0.7.1-fixed_branching-seed-20261011:decision-004",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0007",
+              "selected_score": 0.508895863398277,
+              "selected_step": 7
+            }
+          ]
+        },
+        "repository_id": "gravitational__teleport",
+        "seed": 20261011,
+        "suite_id": "v0.7-b01",
+        "task_id": "instance_gravitational__teleport-af5e2517de7d18406b614e413aca61c319312171-vee9b09fb20c43af7e520f57e9239bbcf46b7113d"
+      },
+      {
+        "initial_action_changed": true,
+        "policies": {
+          "constant_cold_start": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.792003769052303
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.794003769052303
+                },
+                "step-0012": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.795503769052303
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0012: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:01:07.503495+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.007525818000000001,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261011:decision-002",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0012",
+              "selected_score": 0.795503769052303,
+              "selected_step": 12
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.009069146365384615,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7925182118407645
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.009069146365384615,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7945182118407645
+                },
+                "step-0012": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.007525818000000001,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4401991714802608
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0007: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T12:58:39.438954+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.0039792479999999995,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261011:decision-001",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0007",
+              "selected_score": 0.7945182118407645,
+              "selected_step": 7
+            }
+          ],
+          "loro_logistic_empirical": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.17814795264908195,
+                  "sample_count": 0,
+                  "score": 0.5428569243990818
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.13412363201835678,
+                  "sample_count": 0,
+                  "score": 0.5008326037683567
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.07529685460702222,
+                  "sample_count": 0,
+                  "score": 0.4435058263570222
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T12:58:56.060818+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.005322186,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261011:decision-000",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.5428569243990818,
+              "selected_step": 3
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.005322186,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.44551369948026076
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.008899636211538461,
+                  "probability": 0.13412363201835678,
+                  "sample_count": 0,
+                  "score": 0.5020250871722028
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.008899636211538461,
+                  "probability": 0.07529685460702222,
+                  "sample_count": 0,
+                  "score": 0.4446983097608684
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0007: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T12:58:39.438954+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.0039792479999999995,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261011:decision-001",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0007",
+              "selected_score": 0.5020250871722028,
+              "selected_step": 7
+            }
+          ]
+        },
+        "repository_id": "ansible__ansible",
+        "seed": 20261011,
+        "suite_id": "v0.7-b02",
+        "task_id": "instance_ansible__ansible-9a21e247786ebd294dafafca1105fcd770ff46c6-v67cdaa49f89b34e42b69d5b7830b3c3ad3d8803f"
+      },
+      {
+        "initial_action_changed": true,
+        "policies": {
+          "constant_cold_start": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.792003769052303
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.794003769052303
+                },
+                "step-0012": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.795503769052303
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0012: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:08:37.251836+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.005026464,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261010:decision-008",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0012",
+              "selected_score": 0.795503769052303,
+              "selected_step": 12
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008876888365384614,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7932872438407645
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008876888365384614,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7952872438407645
+                },
+                "step-0012": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.005026464,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4501965874802608
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0007: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:06:38.616549+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.004948541999999999,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261010:decision-007",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0007",
+              "selected_score": 0.7952872438407645,
+              "selected_step": 7
+            }
+          ],
+          "loro_logistic_empirical": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.0689807237580162,
+                  "sample_count": 0,
+                  "score": 0.4336896955080162
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.003537057809070758,
+                  "sample_count": 0,
+                  "score": 0.37024602955907077
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.00014756916956647006,
+                  "sample_count": 0,
+                  "score": 0.3683565409195665
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:06:21.732389+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.00868899,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261010:decision-006",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.4336896955080162,
+              "selected_step": 3
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.00868899,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.43204648348026076
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.009158621134615385,
+                  "probability": 0.003537057809070758,
+                  "sample_count": 0,
+                  "score": 0.37040257327060927
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.009158621134615385,
+                  "probability": 0.00014756916956647006,
+                  "sample_count": 0,
+                  "score": 0.368513084631105
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:15:26.394371+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.005839721999999999,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261010:decision-015",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.43204648348026076,
+              "selected_step": 3
+            }
+          ]
+        },
+        "repository_id": "element-hq__element-web",
+        "seed": 20261010,
+        "suite_id": "v0.7-b02",
+        "task_id": "instance_element-hq__element-web-dae13ac8522fc6d41e64d1ac6e3174486fdcce0c-vnan"
+      },
+      {
+        "initial_action_changed": true,
+        "policies": {
+          "constant_cold_start": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.792003769052303
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.794003769052303
+                },
+                "step-0012": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.795503769052303
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0012: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:07:42.984634+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.004614419999999999,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261011:decision-008",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0012",
+              "selected_score": 0.795503769052303,
+              "selected_step": 12
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008845192673076922,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7934140266099953
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008845192673076922,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7954140266099953
+                },
+                "step-0012": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.004614419999999999,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4518447634802608
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0007: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:05:59.553925+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.00508563,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261011:decision-007",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0007",
+              "selected_score": 0.7954140266099953,
+              "selected_step": 7
+            }
+          ],
+          "loro_logistic_empirical": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.17639730907510645,
+                  "sample_count": 0,
+                  "score": 0.5411062808251064
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.014513549476761341,
+                  "sample_count": 0,
+                  "score": 0.3812225212267613
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.005974851960959788,
+                  "sample_count": 0,
+                  "score": 0.3741838237109598
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:05:40.367867+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.004325766000000001,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261011:decision-006",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.5411062808251064,
+              "selected_step": 3
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.004325766000000001,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4494993794802608
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.00882298851923077,
+                  "probability": 0.014513549476761341,
+                  "sample_count": 0,
+                  "score": 0.38272159539983824
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.00882298851923077,
+                  "probability": 0.005974851960959788,
+                  "sample_count": 0,
+                  "score": 0.37568289788403675
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:14:09.983948+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.0040403999999999995,
+                "observation_id": "v0.7-b02:v0.7-b02-v0.7.1-fixed_branching-seed-20261011:decision-015",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.4494993794802608,
+              "selected_step": 3
+            }
+          ]
+        },
+        "repository_id": "element-hq__element-web",
+        "seed": 20261011,
+        "suite_id": "v0.7-b02",
+        "task_id": "instance_element-hq__element-web-dae13ac8522fc6d41e64d1ac6e3174486fdcce0c-vnan"
+      },
+      {
+        "initial_action_changed": true,
+        "policies": {
+          "constant_cold_start": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.793503769052303
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.795503769052303
+                },
+                "step-0012": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.795503769052303
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0012: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:07:53.362301+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.006631379999999999,
+                "observation_id": "v0.7-b03:v0.7-b03-v0.7.1-fixed_branching-seed-20261010:decision-008",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0012",
+              "selected_score": 0.795503769052303,
+              "selected_step": 12
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.009000343442307691,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7942934235330723
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.009000343442307691,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7962934235330723
+                },
+                "step-0012": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.006631379999999999,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.44377692348026077
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0007: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:07:07.245535+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.007740285,
+                "observation_id": "v0.7-b03:v0.7-b03-v0.7.1-fixed_branching-seed-20261010:decision-007",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0007",
+              "selected_score": 0.7962934235330723,
+              "selected_step": 7
+            }
+          ],
+          "loro_logistic_empirical": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.06246396098171564,
+                  "sample_count": 0,
+                  "score": 0.4286729327317156
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.0014597340538505964,
+                  "sample_count": 0,
+                  "score": 0.3696687058038506
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.00021808532979546692,
+                  "sample_count": 0,
+                  "score": 0.3684270570797954
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:05:47.238067+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.007899612000000002,
+                "observation_id": "v0.7-b03:v0.7-b03-v0.7.1-fixed_branching-seed-20261010:decision-006",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.4286729327317156,
+              "selected_step": 3
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.007899612000000002,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4367039954802608
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.009097899750000001,
+                  "probability": 0.0014597340538505964,
+                  "sample_count": 0,
+                  "score": 0.3700681350538506
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.009097899750000001,
+                  "probability": 0.00021808532979546692,
+                  "sample_count": 0,
+                  "score": 0.3688264863297954
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:16:27.977162+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.008242878,
+                "observation_id": "v0.7-b03:v0.7-b03-v0.7.1-fixed_branching-seed-20261010:decision-015",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.4367039954802608,
+              "selected_step": 3
+            }
+          ]
+        },
+        "repository_id": "NodeBB__NodeBB",
+        "seed": 20261010,
+        "suite_id": "v0.7-b03",
+        "task_id": "instance_NodeBB__NodeBB-1ea9481af6125ffd6da0592ed439aa62af0bca11-vd59a5728dfc977f44533186ace531248c2917516"
+      },
+      {
+        "initial_action_changed": true,
+        "policies": {
+          "constant_cold_start": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.792003769052303
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.794003769052303
+                },
+                "step-0012": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.795503769052303
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0012: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:08:29.542687+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.0037827900000000003,
+                "observation_id": "v0.7-b03:v0.7-b03-v0.7.1-fixed_branching-seed-20261011:decision-008",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0012",
+              "selected_score": 0.795503769052303,
+              "selected_step": 12
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008781221134615384,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7936699127638415
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008781221134615384,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7956699127638415
+                },
+                "step-0012": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.0037827900000000003,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4551712834802608
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0007: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:08:26.720638+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.0037057799999999992,
+                "observation_id": "v0.7-b03:v0.7-b03-v0.7.1-fixed_branching-seed-20261011:decision-007",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0007",
+              "selected_score": 0.7956699127638415,
+              "selected_step": 7
+            }
+          ],
+          "loro_logistic_empirical": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.36522893225438163,
+                  "sample_count": 0,
+                  "score": 0.7299379040043815
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.07631697304481913,
+                  "sample_count": 0,
+                  "score": 0.4430259447948191
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.15078588924481393,
+                  "sample_count": 0,
+                  "score": 0.518994860994814
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:06:29.971583+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.0036150899999999988,
+                "observation_id": "v0.7-b03:v0.7-b03-v0.7.1-fixed_branching-seed-20261011:decision-006",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.7299379040043815,
+              "selected_step": 3
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.0036150899999999988,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4523420834802608
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.008768321134615384,
+                  "probability": 0.07631697304481913,
+                  "sample_count": 0,
+                  "score": 0.4447436885063576
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.008768321134615384,
+                  "probability": 0.15078588924481393,
+                  "sample_count": 0,
+                  "score": 0.5207126047063524
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0012: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T13:08:29.542687+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.0037827900000000003,
+                "observation_id": "v0.7-b03:v0.7-b03-v0.7.1-fixed_branching-seed-20261011:decision-008",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0012",
+              "selected_score": 0.5207126047063524,
+              "selected_step": 12
+            }
+          ]
+        },
+        "repository_id": "NodeBB__NodeBB",
+        "seed": 20261011,
+        "suite_id": "v0.7-b03",
+        "task_id": "instance_NodeBB__NodeBB-1ea9481af6125ffd6da0592ed439aa62af0bca11-vd59a5728dfc977f44533186ace531248c2917516"
+      },
+      {
+        "initial_action_changed": true,
+        "policies": {
+          "constant_cold_start": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.792003769052303
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.794003769052303
+                },
+                "step-0012": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.795503769052303
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0012: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T15:35:21.462407+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.005391414000000002,
+                "observation_id": "v0.7-b05:v0.7-b05-v0.7.1-fixed_branching-seed-20261009:decision-002",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0012",
+              "selected_score": 0.795503769052303,
+              "selected_step": 12
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008904961442307692,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7931749515330723
+                },
+                "step-0007": {
+                  "estimate_source": "global_constant_cold_start",
+                  "expected_cost_usd": 0.008904961442307692,
+                  "probability": 0.4444444444444445,
+                  "sample_count": 0,
+                  "score": 0.7951749515330723
+                },
+                "step-0012": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.005391414000000002,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.4487367874802608
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "constant_cold_start",
+              "reason": "selected branch for step-0007: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T15:34:02.583966+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.005451732,
+                "observation_id": "v0.7-b05:v0.7-b05-v0.7.1-fixed_branching-seed-20261009:decision-001",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0007",
+              "selected_score": 0.7951749515330723,
+              "selected_step": 7
+            }
+          ],
+          "loro_logistic_empirical": [
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.1453027117020912,
+                  "sample_count": 0,
+                  "score": 0.5100116834520911
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.029716938890066387,
+                  "sample_count": 0,
+                  "score": 0.3964259106400663
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.0091977570625,
+                  "probability": 0.02384174475568885,
+                  "sample_count": 0,
+                  "score": 0.3920507165056888
+                }
+              },
+              "decision_index": 0,
+              "observations_visible_before": 0,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T15:34:03.790583+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.0044706,
+                "observation_id": "v0.7-b05:v0.7-b05-v0.7.1-fixed_branching-seed-20261009:decision-000",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.5100116834520911,
+              "selected_step": 3
+            },
+            {
+              "action": "branch",
+              "budget": {
+                "cost_usd": 0.025,
+                "model_calls": 10,
+                "wall_seconds": 1500.0
+              },
+              "candidate_scores_before_decision": {
+                "step-0003": {
+                  "estimate_source": "exact_checkpoint_budget_with_online_observation",
+                  "expected_cost_usd": 0.0044706,
+                  "probability": 0.33333333333333337,
+                  "sample_count": 1,
+                  "score": 0.44892004348026077
+                },
+                "step-0007": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.008834129596153845,
+                  "probability": 0.029716938890066387,
+                  "sample_count": 0,
+                  "score": 0.39788042050545097
+                },
+                "step-0012": {
+                  "estimate_source": "logistic_checkpoint_features",
+                  "expected_cost_usd": 0.008834129596153845,
+                  "probability": 0.02384174475568885,
+                  "sample_count": 0,
+                  "score": 0.39350522637107344
+                }
+              },
+              "decision_index": 1,
+              "observations_visible_before": 1,
+              "policy": "loro_logistic_empirical",
+              "reason": "selected branch for step-0003: posterior value plus uncertainty/cold-start exploration minus expected-cost penalty",
+              "revealed_after_decision": {
+                "completed_at": "2026-10-10T15:38:41.919249+00:00",
+                "incremental_calls": 10,
+                "incremental_cost_usd": 0.005056914,
+                "observation_id": "v0.7-b05:v0.7-b05-v0.7.1-fixed_branching-seed-20261009:decision-006",
+                "reward": 0.0
+              },
+              "selected_checkpoint": "step-0003",
+              "selected_score": 0.44892004348026077,
+              "selected_step": 3
+            }
+          ]
+        },
+        "repository_id": "internetarchive__openlibrary",
+        "seed": 20261009,
+        "suite_id": "v0.7-b05",
+        "task_id": "instance_internetarchive__openlibrary-798a582540019363d14b2090755cc7b89a350788-v430f20c722405e462d9ef44dee7d34c41e76fe7a"
+      }
+    ],
+    "initial_action_change_rate": 0.3787878787878788,
+    "initial_action_changes": 25,
+    "initial_step_distribution": {
+      "constant_cold_start": {
+        "12": 66
+      },
+      "loro_logistic_empirical": {
+        "12": 41,
+        "3": 22,
+        "7": 3
+      }
+    },
+    "replay_mode": "serial_two-action_completion-gated",
+    "second_action_changes": 41,
+    "second_selected_online_exact": {
+      "constant_cold_start": 0,
+      "loro_logistic_empirical": 26
+    }
+  },
+  "data_provenance": {
+    "historical_data_modified": false,
+    "paid_calls": 0,
+    "posthoc_sha256s": "69c2c52ef85cffa86db3564d90eb4b0c1b7d2697416b3935459a183a5d75a992",
+    "sandboxes_created": 0
+  },
+  "loro_diagnostics": {
+    "extreme_rows": [
+      {
+        "labels": [
+          0,
+          0
+        ],
+        "prediction": 2.52095905637e-164,
+        "repository_id": "navidrome__navidrome",
+        "seed": 20261009,
+        "step": 12,
+        "task_id": "instance_navidrome__navidrome-55730514ea59d5f1d0b8e3f8745569c29bdbf7b4"
+      },
+      {
+        "labels": [
+          0,
+          0
+        ],
+        "prediction": 7.85684000965e-05,
+        "repository_id": "navidrome__navidrome",
+        "seed": 20261009,
+        "step": 12,
+        "task_id": "instance_navidrome__navidrome-3982ba725883e71d4e3e618c61d5140eeb8d850a"
+      },
+      {
+        "labels": [
+          0,
+          0
+        ],
+        "prediction": 0.000147569169567,
+        "repository_id": "element-hq__element-web",
+        "seed": 20261010,
+        "step": 12,
+        "task_id": "instance_element-hq__element-web-dae13ac8522fc6d41e64d1ac6e3174486fdcce0c-vnan"
+      },
+      {
+        "labels": [
+          0,
+          0
+        ],
+        "prediction": 0.999944226189,
+        "repository_id": "tutao__tutanota",
+        "seed": 20261011,
+        "step": 12,
+        "task_id": "instance_tutao__tutanota-51818218c6ae33de00cbea3a4d30daac8c34142e-vc4e41fd0029957297843cb9dec4a25c7c756f029"
+      },
+      {
+        "labels": [
+          1,
+          1
+        ],
+        "prediction": 0.999938852519,
+        "repository_id": "flipt-io__flipt",
+        "seed": 20261011,
+        "step": 12,
+        "task_id": "instance_flipt-io__flipt-6fe76d024ee0c50ddb09c86f4ae0bd4c208fd65f"
+      },
+      {
+        "labels": [
+          1,
+          1
+        ],
+        "prediction": 0.999843809135,
+        "repository_id": "ansible__ansible",
+        "seed": 20261010,
+        "step": 12,
+        "task_id": "instance_ansible__ansible-106909db8b730480615f4a33de0eb5b710944e78-v0f01c69f1e2528b935359cfe578530722bca2c59"
+      }
+    ],
+    "maximum": 0.999944226189,
+    "minimum": 2.52095905637e-164,
+    "quantiles": {
+      "0.01": 0.00014549914648288498,
+      "0.05": 0.005857368117219001,
+      "0.5": 0.218449806627,
+      "0.95": 0.9315638036117493,
+      "0.99": 0.99984666043652
+    },
+    "thresholds": {
+      "above_0_95": {
+        "checkpoints": 10,
+        "continuations": 20,
+        "empirical_rate": 0.9,
+        "successes": 18
+      },
+      "above_0_99": {
+        "checkpoints": 7,
+        "continuations": 14,
+        "empirical_rate": 0.8571428571428571,
+        "successes": 12
+      },
+      "above_0_999": {
+        "checkpoints": 4,
+        "continuations": 8,
+        "empirical_rate": 0.75,
+        "successes": 6
+      },
+      "below_0_001": {
+        "checkpoints": 5,
+        "continuations": 10,
+        "empirical_rate": 0.0,
+        "successes": 0
+      },
+      "below_0_01": {
+        "checkpoints": 12,
+        "continuations": 24,
+        "empirical_rate": 0.0,
+        "successes": 0
+      },
+      "below_0_05": {
+        "checkpoints": 28,
+        "continuations": 56,
+        "empirical_rate": 0.03571428571428571,
+        "successes": 2
+      }
+    }
+  },
+  "loro_paired_differences": [
+    {
+      "difference_vs_constant": -0.013671791177918963,
+      "estimand": "continuation-weighted mean loss difference",
+      "exact_repository_sign_p_two_sided": 0.107421875,
+      "metric": "log_loss",
+      "model": "position_only",
+      "repository_bootstrap_ci_high": 0.0009572089696639881,
+      "repository_bootstrap_ci_low": -0.027520535380961938,
+      "repository_clusters": 10,
+      "status": "exploratory; only 10 repository clusters; task-only interval is a sensitivity analysis that ignores repository nesting",
+      "task_bootstrap_ci_high": 0.0030054406350785152,
+      "task_bootstrap_ci_low": -0.03110471877320961,
+      "task_clusters": 22
+    },
+    {
+      "difference_vs_constant": -0.00642191272070062,
+      "estimand": "continuation-weighted mean loss difference",
+      "exact_repository_sign_p_two_sided": 0.087890625,
+      "metric": "brier_score",
+      "model": "position_only",
+      "repository_bootstrap_ci_high": -0.0002678951968335037,
+      "repository_bootstrap_ci_low": -0.01213258768778275,
+      "repository_clusters": 10,
+      "status": "exploratory; only 10 repository clusters; task-only interval is a sensitivity analysis that ignores repository nesting",
+      "task_bootstrap_ci_high": 0.00043303336009471033,
+      "task_bootstrap_ci_low": -0.014063691624359786,
+      "task_clusters": 22
+    },
+    {
+      "difference_vs_constant": -0.09535910040523585,
+      "estimand": "continuation-weighted mean loss difference",
+      "exact_repository_sign_p_two_sided": 0.279296875,
+      "metric": "log_loss",
+      "model": "logistic",
+      "repository_bootstrap_ci_high": 0.08137975581465104,
+      "repository_bootstrap_ci_low": -0.21299176651435756,
+      "repository_clusters": 10,
+      "status": "exploratory; only 10 repository clusters; task-only interval is a sensitivity analysis that ignores repository nesting",
+      "task_bootstrap_ci_high": 0.059813711994622966,
+      "task_bootstrap_ci_low": -0.22777080956927115,
+      "task_clusters": 22
+    },
+    {
+      "difference_vs_constant": -0.05612200146751709,
+      "estimand": "continuation-weighted mean loss difference",
+      "exact_repository_sign_p_two_sided": 0.03515625,
+      "metric": "brier_score",
+      "model": "logistic",
+      "repository_bootstrap_ci_high": -0.016832182132978407,
+      "repository_bootstrap_ci_low": -0.09166268375520695,
+      "repository_clusters": 10,
+      "status": "exploratory; only 10 repository clusters; task-only interval is a sensitivity analysis that ignores repository nesting",
+      "task_bootstrap_ci_high": -0.01454869615042962,
+      "task_bootstrap_ci_low": -0.10149573571154154,
+      "task_clusters": 22
+    }
+  ],
+  "loro_primary": {
+    "constant": {
+      "auroc": 0.2488092710008191,
+      "auroc_undefined_reason": null,
+      "brier_score": 0.21985547808235925,
+      "calibration": {
+        "bins": [
+          {
+            "absolute_gap": 0.20804093567251464,
+            "count": 180,
+            "empirical_rate": 0.48333333333333334,
+            "lower": 0.2,
+            "mean_prediction": 0.2752923976608187,
+            "upper": 0.3
+          },
+          {
+            "absolute_gap": 0.16927736006683375,
+            "count": 216,
+            "empirical_rate": 0.14814814814814814,
+            "lower": 0.3,
+            "mean_prediction": 0.3174255082149819,
+            "upper": 0.4
+          }
+        ],
+        "ece": 0.18689716716032506
+      },
+      "checkpoint_count": 198,
+      "checkpoint_mse": 0.20344133666821784,
+      "continuation_count": 396,
+      "defined": true,
+      "failure_count": 277,
+      "log_loss": 0.6346973149112629,
+      "success_count": 119
+    },
+    "logistic": {
+      "auroc": 0.7717895822588964,
+      "auroc_undefined_reason": null,
+      "brier_score": 0.16373347661484217,
+      "calibration": {
+        "bins": [
+          {
+            "absolute_gap": 0.07232805443000921,
+            "count": 104,
+            "empirical_rate": 0.11538461538461539,
+            "lower": 0.0,
+            "mean_prediction": 0.04305656095460618,
+            "upper": 0.1
+          },
+          {
+            "absolute_gap": 0.03226641743391917,
+            "count": 86,
+            "empirical_rate": 0.18604651162790697,
+            "lower": 0.1,
+            "mean_prediction": 0.1537800941939878,
+            "upper": 0.2
+          },
+          {
+            "absolute_gap": 0.03813296147537182,
+            "count": 52,
+            "empirical_rate": 0.28846153846153844,
+            "lower": 0.2,
+            "mean_prediction": 0.2503285769861666,
+            "upper": 0.3
+          },
+          {
+            "absolute_gap": 0.10677250458043913,
+            "count": 50,
+            "empirical_rate": 0.24,
+            "lower": 0.3,
+            "mean_prediction": 0.3467725045804391,
+            "upper": 0.4
+          },
+          {
+            "absolute_gap": 0.11576273824188577,
+            "count": 22,
+            "empirical_rate": 0.3181818181818182,
+            "lower": 0.4,
+            "mean_prediction": 0.43394455642370394,
+            "upper": 0.5
+          },
+          {
+            "absolute_gap": 0.037479209947840264,
+            "count": 18,
+            "empirical_rate": 0.5,
+            "lower": 0.5,
+            "mean_prediction": 0.5374792099478403,
+            "upper": 0.6
+          },
+          {
+            "absolute_gap": 0.1432953958625196,
+            "count": 12,
+            "empirical_rate": 0.5,
+            "lower": 0.6,
+            "mean_prediction": 0.6432953958625196,
+            "upper": 0.7
+          },
+          {
+            "absolute_gap": 0.15091169688680495,
+            "count": 10,
+            "empirical_rate": 0.6,
+            "lower": 0.7,
+            "mean_prediction": 0.7509116968868049,
+            "upper": 0.8
+          },
+          {
+            "absolute_gap": 0.14922205542388312,
+            "count": 14,
+            "empirical_rate": 1.0,
+            "lower": 0.8,
+            "mean_prediction": 0.8507779445761169,
+            "upper": 0.9
+          },
+          {
+            "absolute_gap": 0.18342057022843705,
+            "count": 28,
+            "empirical_rate": 0.7857142857142857,
+            "lower": 0.9,
+            "mean_prediction": 0.9691348559427228,
+            "upper": 1.0
+          }
+        ],
+        "ece": 0.07902404360533027
+      },
+      "checkpoint_count": 198,
+      "checkpoint_mse": 0.14731933520070073,
+      "continuation_count": 396,
+      "defined": true,
+      "failure_count": 277,
+      "log_loss": 0.5393382145060271,
+      "success_count": 119
+    },
+    "position_only": {
+      "auroc": 0.506916846160847,
+      "auroc_undefined_reason": null,
+      "brier_score": 0.21343356536165864,
+      "calibration": {
+        "bins": [
+          {
+            "absolute_gap": 0.2567982456140351,
+            "count": 48,
+            "empirical_rate": 0.4375,
+            "lower": 0.1,
+            "mean_prediction": 0.18070175438596492,
+            "upper": 0.2
+          },
+          {
+            "absolute_gap": 0.04012113617376775,
+            "count": 204,
+            "empirical_rate": 0.2107843137254902,
+            "lower": 0.2,
+            "mean_prediction": 0.25090544989925795,
+            "upper": 0.3
+          },
+          {
+            "absolute_gap": 0.13087719298245615,
+            "count": 30,
+            "empirical_rate": 0.4666666666666667,
+            "lower": 0.3,
+            "mean_prediction": 0.3357894736842105,
+            "upper": 0.4
+          },
+          {
+            "absolute_gap": 0.06302158906037025,
+            "count": 114,
+            "empirical_rate": 0.35964912280701755,
+            "lower": 0.4,
+            "mean_prediction": 0.4226707118673878,
+            "upper": 0.5
+          }
+        ],
+        "ece": 0.07985304169514697
+      },
+      "checkpoint_count": 198,
+      "checkpoint_mse": 0.1970194239475172,
+      "continuation_count": 396,
+      "defined": true,
+      "failure_count": 277,
+      "log_loss": 0.621025523733344,
+      "success_count": 119
+    },
+    "supplementary_frozen_4_9_prior": {
+      "auroc": 0.5,
+      "auroc_undefined_reason": null,
+      "brier_score": 0.2309203142536476,
+      "calibration": {
+        "bins": [
+          {
+            "absolute_gap": 0.14393939393939392,
+            "count": 396,
+            "empirical_rate": 0.3005050505050505,
+            "lower": 0.4,
+            "mean_prediction": 0.4444444444444444,
+            "upper": 0.5
+          }
+        ],
+        "ece": 0.14393939393939392
+      },
+      "checkpoint_count": 198,
+      "checkpoint_mse": 0.21450617283950618,
+      "continuation_count": 396,
+      "defined": true,
+      "failure_count": 277,
+      "log_loss": 0.6548424290596719,
+      "success_count": 119
+    }
+  },
+  "loto_sensitivity": {
+    "counts": {
+      "checkpoints": 198,
+      "continuations": 396,
+      "repositories": 10,
+      "tasks": 22
+    },
+    "cross_validation": "leave-one-task-out",
+    "fold_count": 22,
+    "folds": [
+      {
+        "heldout_task": "instance_NodeBB__NodeBB-1ea9481af6125ffd6da0592ed439aa62af0bca11-vd59a5728dfc977f44533186ace531248c2917516",
+        "repository_id": "NodeBB__NodeBB",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_NodeBB__NodeBB-be43cd25974681c9743d424238b7536c357dc8d3-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e",
+        "repository_id": "NodeBB__NodeBB",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_ansible__ansible-106909db8b730480615f4a33de0eb5b710944e78-v0f01c69f1e2528b935359cfe578530722bca2c59",
+        "repository_id": "ansible__ansible",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_ansible__ansible-9a21e247786ebd294dafafca1105fcd770ff46c6-v67cdaa49f89b34e42b69d5b7830b3c3ad3d8803f",
+        "repository_id": "ansible__ansible",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_ansible__ansible-cd473dfb2fdbc97acf3293c134b21cbbcfa89ec3-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+        "repository_id": "ansible__ansible",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_element-hq__element-web-44b98896a79ede48f5ad7ff22619a39d5f6ff03c-vnan",
+        "repository_id": "element-hq__element-web",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_element-hq__element-web-cf3c899dd1f221aa1a1f4c5a80dffc05b9c21c85-vnan",
+        "repository_id": "element-hq__element-web",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_element-hq__element-web-dae13ac8522fc6d41e64d1ac6e3174486fdcce0c-vnan",
+        "repository_id": "element-hq__element-web",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_flipt-io__flipt-524f277313606f8cd29b299617d6565c01642e15",
+        "repository_id": "flipt-io__flipt",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_flipt-io__flipt-6fe76d024ee0c50ddb09c86f4ae0bd4c208fd65f",
+        "repository_id": "flipt-io__flipt",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_future-architect__vuls-cc63a0eccfdd318e67c0a6edeffc7bf09b6025c0",
+        "repository_id": "future-architect__vuls",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_gravitational__teleport-af5e2517de7d18406b614e413aca61c319312171-vee9b09fb20c43af7e520f57e9239bbcf46b7113d",
+        "repository_id": "gravitational__teleport",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_gravitational__teleport-fb0ab2b9b771377a689fd0d0374777c251e58bbf",
+        "repository_id": "gravitational__teleport",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_internetarchive__openlibrary-798a582540019363d14b2090755cc7b89a350788-v430f20c722405e462d9ef44dee7d34c41e76fe7a",
+        "repository_id": "internetarchive__openlibrary",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_internetarchive__openlibrary-fdbc0d8f418333c7e575c40b661b582c301ef7ac-v13642507b4fc1f8d234172bf8129942da2c2ca26",
+        "repository_id": "internetarchive__openlibrary",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_navidrome__navidrome-3982ba725883e71d4e3e618c61d5140eeb8d850a",
+        "repository_id": "navidrome__navidrome",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_navidrome__navidrome-55730514ea59d5f1d0b8e3f8745569c29bdbf7b4",
+        "repository_id": "navidrome__navidrome",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_navidrome__navidrome-b3980532237e57ab15b2b93c49d5cd5b2d050013",
+        "repository_id": "navidrome__navidrome",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_qutebrowser__qutebrowser-0fc6d1109d041c69a68a896db87cf1b8c194cef7-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+        "repository_id": "qutebrowser__qutebrowser",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_qutebrowser__qutebrowser-85b867fe8d4378c8e371f055c70452f546055854-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+        "repository_id": "qutebrowser__qutebrowser",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_qutebrowser__qutebrowser-8cd06741bb56cdca49f5cdc0542da97681154315-v5149fcda2a9a6fe1d35dfed1bade1444a11ef271",
+        "repository_id": "qutebrowser__qutebrowser",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      },
+      {
+        "heldout_task": "instance_tutao__tutanota-51818218c6ae33de00cbea3a4d30daac8c34142e-vc4e41fd0029957297843cb9dec4a25c7c756f029",
+        "repository_id": "tutao__tutanota",
+        "test_checkpoints": 9,
+        "test_continuations": 18,
+        "training_checkpoints": 189,
+        "training_continuations": 378,
+        "training_tasks": 21
+      }
+    ],
+    "logistic_diagnostics": {
+      "extreme_rows": [
+        {
+          "labels": [
+            0,
+            0
+          ],
+          "prediction": 1.0835015519875344e-100,
+          "repository_id": "navidrome__navidrome",
+          "seed": 20261009,
+          "step": 12,
+          "task_id": "instance_navidrome__navidrome-55730514ea59d5f1d0b8e3f8745569c29bdbf7b4"
+        },
+        {
+          "labels": [
+            0,
+            0
+          ],
+          "prediction": 4.5955773989532665e-05,
+          "repository_id": "NodeBB__NodeBB",
+          "seed": 20261010,
+          "step": 12,
+          "task_id": "instance_NodeBB__NodeBB-1ea9481af6125ffd6da0592ed439aa62af0bca11-vd59a5728dfc977f44533186ace531248c2917516"
+        },
+        {
+          "labels": [
+            0,
+            0
+          ],
+          "prediction": 0.0003053558071261465,
+          "repository_id": "element-hq__element-web",
+          "seed": 20261010,
+          "step": 12,
+          "task_id": "instance_element-hq__element-web-dae13ac8522fc6d41e64d1ac6e3174486fdcce0c-vnan"
+        },
+        {
+          "labels": [
+            1,
+            1
+          ],
+          "prediction": 0.9999665193587552,
+          "repository_id": "flipt-io__flipt",
+          "seed": 20261011,
+          "step": 12,
+          "task_id": "instance_flipt-io__flipt-6fe76d024ee0c50ddb09c86f4ae0bd4c208fd65f"
+        },
+        {
+          "labels": [
+            0,
+            0
+          ],
+          "prediction": 0.9999442261888067,
+          "repository_id": "tutao__tutanota",
+          "seed": 20261011,
+          "step": 12,
+          "task_id": "instance_tutao__tutanota-51818218c6ae33de00cbea3a4d30daac8c34142e-vc4e41fd0029957297843cb9dec4a25c7c756f029"
+        },
+        {
+          "labels": [
+            1,
+            1
+          ],
+          "prediction": 0.999775355866572,
+          "repository_id": "ansible__ansible",
+          "seed": 20261010,
+          "step": 12,
+          "task_id": "instance_ansible__ansible-106909db8b730480615f4a33de0eb5b710944e78-v0f01c69f1e2528b935359cfe578530722bca2c59"
+        }
+      ],
+      "maximum": 0.9999665193587552,
+      "minimum": 1.0835015519875344e-100,
+      "quantiles": {
+        "0.01": 0.0002975738061320481,
+        "0.05": 0.0072186790827650765,
+        "0.5": 0.21153557150868718,
+        "0.95": 0.9427837326918393,
+        "0.99": 0.999780421976239
+      },
+      "thresholds": {
+        "above_0_95": {
+          "checkpoints": 9,
+          "continuations": 18,
+          "empirical_rate": 0.8888888888888888,
+          "successes": 16
+        },
+        "above_0_99": {
+          "checkpoints": 6,
+          "continuations": 12,
+          "empirical_rate": 0.8333333333333334,
+          "successes": 10
+        },
+        "above_0_999": {
+          "checkpoints": 4,
+          "continuations": 8,
+          "empirical_rate": 0.75,
+          "successes": 6
+        },
+        "below_0_001": {
+          "checkpoints": 5,
+          "continuations": 10,
+          "empirical_rate": 0.0,
+          "successes": 0
+        },
+        "below_0_01": {
+          "checkpoints": 12,
+          "continuations": 24,
+          "empirical_rate": 0.0,
+          "successes": 0
+        },
+        "below_0_05": {
+          "checkpoints": 28,
+          "continuations": 56,
+          "empirical_rate": 0.03571428571428571,
+          "successes": 2
+        }
+      }
+    },
+    "logistic_minus_constant": {
+      "brier_score": -0.052529892164225406,
+      "log_loss": -0.08558354177374539
+    },
+    "metrics": {
+      "constant": {
+        "auroc": 0.03775445196128993,
+        "auroc_undefined_reason": null,
+        "brier_score": 0.22384432635755389,
+        "calibration": {
+          "bins": [
+            {
+              "absolute_gap": 0.47817460317460314,
+              "count": 144,
+              "empirical_rate": 0.7569444444444444,
+              "lower": 0.2,
+              "mean_prediction": 0.2787698412698413,
+              "upper": 0.3
+            },
+            {
+              "absolute_gap": 0.2732426303854876,
+              "count": 252,
+              "empirical_rate": 0.03968253968253968,
+              "lower": 0.3,
+              "mean_prediction": 0.3129251700680272,
+              "upper": 0.4
+            }
+          ],
+          "ece": 0.3477633477633478
+        },
+        "checkpoint_count": 198,
+        "checkpoint_mse": 0.20743018494341248,
+        "continuation_count": 396,
+        "defined": true,
+        "failure_count": 277,
+        "log_loss": 0.6442752050834893,
+        "success_count": 119
+      },
+      "logistic": {
+        "auroc": 0.7534660073415648,
+        "auroc_undefined_reason": null,
+        "brier_score": 0.17131443419332848,
+        "calibration": {
+          "bins": [
+            {
+              "absolute_gap": 0.054485494376724126,
+              "count": 102,
+              "empirical_rate": 0.09803921568627451,
+              "lower": 0.0,
+              "mean_prediction": 0.04355372130955038,
+              "upper": 0.1
+            },
+            {
+              "absolute_gap": 0.09947323476361541,
+              "count": 80,
+              "empirical_rate": 0.25,
+              "lower": 0.1,
+              "mean_prediction": 0.15052676523638459,
+              "upper": 0.2
+            },
+            {
+              "absolute_gap": 0.062462404936873495,
+              "count": 56,
+              "empirical_rate": 0.17857142857142858,
+              "lower": 0.2,
+              "mean_prediction": 0.24103383350830207,
+              "upper": 0.3
+            },
+            {
+              "absolute_gap": 0.06250321602533748,
+              "count": 52,
+              "empirical_rate": 0.28846153846153844,
+              "lower": 0.3,
+              "mean_prediction": 0.3509647544868759,
+              "upper": 0.4
+            },
+            {
+              "absolute_gap": 0.08443386970074546,
+              "count": 22,
+              "empirical_rate": 0.36363636363636365,
+              "lower": 0.4,
+              "mean_prediction": 0.4480702333371091,
+              "upper": 0.5
+            },
+            {
+              "absolute_gap": 0.050247743383459276,
+              "count": 24,
+              "empirical_rate": 0.5,
+              "lower": 0.5,
+              "mean_prediction": 0.5502477433834593,
+              "upper": 0.6
+            },
+            {
+              "absolute_gap": 0.44919419316708137,
+              "count": 10,
+              "empirical_rate": 0.2,
+              "lower": 0.6,
+              "mean_prediction": 0.6491941931670814,
+              "upper": 0.7
+            },
+            {
+              "absolute_gap": 0.24619547474489012,
+              "count": 12,
+              "empirical_rate": 1.0,
+              "lower": 0.7,
+              "mean_prediction": 0.7538045252551099,
+              "upper": 0.8
+            },
+            {
+              "absolute_gap": 0.07621827448515517,
+              "count": 8,
+              "empirical_rate": 0.75,
+              "lower": 0.8,
+              "mean_prediction": 0.8262182744851552,
+              "upper": 0.9
+            },
+            {
+              "absolute_gap": 0.16227834600410362,
+              "count": 30,
+              "empirical_rate": 0.8,
+              "lower": 0.9,
+              "mean_prediction": 0.9622783460041037,
+              "upper": 1.0
+            }
+          ],
+          "ece": 0.09154372802154251
+        },
+        "checkpoint_count": 198,
+        "checkpoint_mse": 0.15490029277918707,
+        "continuation_count": 396,
+        "defined": true,
+        "failure_count": 277,
+        "log_loss": 0.558691663309744,
+        "success_count": 119
+      }
+    },
+    "repository_overlap_allowed": true,
+    "split_unit": "task_id"
+  },
+  "schema_version": "are-estimator-controller-validation-v1",
+  "teleport": {
+    "interpretation": "Both models are highly confident far outside the trained checkpoint-depth and budget support. The values are integration diagnostics, not calibrated evidence.",
+    "rows": [
+      {
+        "checkpoint_position_training_support": [
+          3,
+          7,
+          12
+        ],
+        "full_r3_prediction": 0.9781021463871272,
+        "recorded_rewards": [
+          1.0,
+          1.0
+        ],
+        "remaining_calls_replay_value": 1000,
+        "remaining_calls_training_value": 10,
+        "step": 27,
+        "teleport_repository_heldout_prediction": 0.9664320409966813
+      },
+      {
+        "checkpoint_position_training_support": [
+          3,
+          7,
+          12
+        ],
+        "full_r3_prediction": 0.9999750588464642,
+        "recorded_rewards": [
+          1.0,
+          1.0
+        ],
+        "remaining_calls_replay_value": 1000,
+        "remaining_calls_training_value": 10,
+        "step": 33,
+        "teleport_repository_heldout_prediction": 0.9998005345399144
+      }
+    ]
+  }
+}
