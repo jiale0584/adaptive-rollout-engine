@@ -26,7 +26,7 @@ jobs:
     env:
       SOURCE_IMAGE: ghcr.io/scaleapi/swe-bench_pro-v2:${{ matrix.task_id }}
       AGENT_VERSION: 2.4.6
-      AGENT_BUILD_REVISION: 5
+      AGENT_BUILD_REVISION: 6
       ACR_REGISTRY: ${{ secrets.ACR_REGISTRY }}
       ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
       ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
@@ -125,14 +125,14 @@ jobs:
               if command -v apk >/dev/null; then \
                 apk add --no-cache build-base cargo; \
                 cleanup='apk del build-base cargo'; \
-                reinstall_core="uv pip install --no-cache --reinstall --no-binary pydantic-core --python /root/.local/share/uv/tools/mini-swe-agent/bin/python 'pydantic-core==2.27.2'"; \
+                reinstall_core="uv pip install --no-cache --reinstall --no-binary pydantic-core --python /root/.local/share/uv/tools/mini-swe-agent/bin/python 'pydantic-core==2.46.5'"; \
               elif command -v apt-get >/dev/null; then \
                 cleanup=':'; \
                 reinstall_core=':'; \
               else \
                 echo 'Unsupported package manager' >&2; exit 1; \
               fi; \
-              uv tool install --no-cache --python 3.12 "mini-swe-agent==${AGENT_VERSION}" --with litellm --with orjson --with fastapi --with 'pydantic==2.10.6' --with 'pydantic-core==2.27.2'; \
+              uv tool install --no-cache --python 3.12 "mini-swe-agent==${AGENT_VERSION}" --with 'litellm==1.104.0' --with orjson --with fastapi --with 'pydantic==2.13.5' --with 'pydantic-core==2.46.5'; \
               eval "$reinstall_core"; \
               mini-swe-agent --help >/dev/null; \
               /root/.local/share/uv/tools/mini-swe-agent/bin/python -c 'from minisweagent.agents.interactive import InteractiveAgent'; \
