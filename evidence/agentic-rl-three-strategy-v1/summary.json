@@ -1,0 +1,192 @@
+{
+  "schema_version": "are-three-strategy-public-summary-v1",
+  "experiment_id": "agentic-rl-three-strategy-v1",
+  "status": "completed",
+  "scope": {
+    "endpoint_actions": 162,
+    "tasks": 3,
+    "seeds": 3,
+    "strategies": 3,
+    "task_strategy_seed_combinations": 27,
+    "controller_units": 9,
+    "controller_finals": 9,
+    "missing_actions": 0,
+    "duplicate_actions": 0,
+    "reward_null": 0,
+    "unresolved_infrastructure_failures": 0
+  },
+  "tasks": {
+    "task-01": {
+      "name": "Element Web",
+      "task_id": "instance_element-hq__element-web-ec0f940ef0e8e3b61078f145f34dc40d1938e6c5-vnan"
+    },
+    "task-02": {
+      "name": "Ansible",
+      "task_id": "instance_ansible__ansible-5260527c4a71bfed99d803e687dd19619423b134-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+    },
+    "task-03": {
+      "name": "Teleport",
+      "task_id": "instance_gravitational__teleport-b8fbb2d1e90ffcde88ed5fe9920015c1be075788-vee9b09fb20c43af7e520f57e9239bbcf46b7113d"
+    }
+  },
+  "seeds": [20261015, 20261016, 20261017],
+  "strategies": {
+    "root_uniform": {
+      "success": 9,
+      "failure": 45,
+      "null": 0,
+      "success_rate": 0.16666666666666666,
+      "protocol_calls": 645,
+      "protocol_model_cost_usd": 0.552901242,
+      "calls_per_success": 71.66666666666667,
+      "model_cost_usd_per_success": 0.06143347133333333,
+      "task_seed_pairs_solved": 4
+    },
+    "fixed_branching": {
+      "success": 28,
+      "failure": 26,
+      "null": 0,
+      "success_rate": 0.5185185185185185,
+      "action_calls": 540,
+      "protocol_prefix_calls": 108,
+      "protocol_calls": 648,
+      "protocol_model_cost_usd": 0.59828604,
+      "calls_per_success": 23.142857142857142,
+      "model_cost_usd_per_success": 0.02136735857142857,
+      "task_seed_pairs_solved": 7
+    },
+    "success_oriented_adaptive": {
+      "success": 30,
+      "failure": 24,
+      "null": 0,
+      "success_rate": 0.5555555555555556,
+      "action_calls": 533,
+      "protocol_prefix_calls": 108,
+      "protocol_calls": 641,
+      "protocol_model_cost_usd": 0.647527098,
+      "calls_per_success": 21.366666666666667,
+      "model_cost_usd_per_success": 0.0215842366,
+      "task_seed_pairs_solved": 8
+    }
+  },
+  "by_task": [
+    {"task": "task-01", "strategy": "root_uniform", "success": 1, "actions": 18, "calls": 216, "model_cost_usd": 0.144085542},
+    {"task": "task-01", "strategy": "fixed_branching", "success": 12, "actions": 18, "calls": 216, "model_cost_usd": 0.212526636},
+    {"task": "task-01", "strategy": "success_oriented_adaptive", "success": 10, "actions": 14, "calls": 176, "model_cost_usd": 0.184141632},
+    {"task": "task-02", "strategy": "root_uniform", "success": 8, "actions": 18, "calls": 213, "model_cost_usd": 0.220949334},
+    {"task": "task-02", "strategy": "fixed_branching", "success": 15, "actions": 18, "calls": 216, "model_cost_usd": 0.20828727},
+    {"task": "task-02", "strategy": "success_oriented_adaptive", "success": 16, "actions": 19, "calls": 221, "model_cost_usd": 0.198137934},
+    {"task": "task-03", "strategy": "root_uniform", "success": 0, "actions": 18, "calls": 216, "model_cost_usd": 0.187866366},
+    {"task": "task-03", "strategy": "fixed_branching", "success": 1, "actions": 18, "calls": 216, "model_cost_usd": 0.177472134},
+    {"task": "task-03", "strategy": "success_oriented_adaptive", "success": 4, "actions": 21, "calls": 244, "model_cost_usd": 0.265247532}
+  ],
+  "by_strategy_seed": [
+    {"strategy": "root_uniform", "seed": 20261015, "success": 5, "failure": 13, "calls": 216, "model_cost_usd": 0.185554404},
+    {"strategy": "root_uniform", "seed": 20261016, "success": 1, "failure": 17, "calls": 216, "model_cost_usd": 0.179441868},
+    {"strategy": "root_uniform", "seed": 20261017, "success": 3, "failure": 15, "calls": 213, "model_cost_usd": 0.18790497},
+    {"strategy": "fixed_branching", "seed": 20261015, "success": 10, "failure": 8, "calls": 216, "model_cost_usd": 0.245048538},
+    {"strategy": "fixed_branching", "seed": 20261016, "success": 9, "failure": 9, "calls": 216, "model_cost_usd": 0.147288966},
+    {"strategy": "fixed_branching", "seed": 20261017, "success": 9, "failure": 9, "calls": 216, "model_cost_usd": 0.205948536},
+    {"strategy": "success_oriented_adaptive", "seed": 20261015, "success": 11, "failure": 7, "calls": 216, "model_cost_usd": 0.230006424},
+    {"strategy": "success_oriented_adaptive", "seed": 20261016, "success": 10, "failure": 8, "calls": 216, "model_cost_usd": 0.18502599},
+    {"strategy": "success_oriented_adaptive", "seed": 20261017, "success": 9, "failure": 9, "calls": 209, "model_cost_usd": 0.232494684}
+  ],
+  "by_task_seed": [
+    {"strategy": "root_uniform", "seed": 20261015, "task-01": [1, 6], "task-02": [4, 6], "task-03": [0, 6]},
+    {"strategy": "root_uniform", "seed": 20261016, "task-01": [0, 6], "task-02": [1, 6], "task-03": [0, 6]},
+    {"strategy": "root_uniform", "seed": 20261017, "task-01": [0, 6], "task-02": [3, 6], "task-03": [0, 6]},
+    {"strategy": "fixed_branching", "seed": 20261015, "task-01": [3, 6], "task-02": [6, 6], "task-03": [1, 6]},
+    {"strategy": "fixed_branching", "seed": 20261016, "task-01": [5, 6], "task-02": [4, 6], "task-03": [0, 6]},
+    {"strategy": "fixed_branching", "seed": 20261017, "task-01": [4, 6], "task-02": [5, 6], "task-03": [0, 6]},
+    {"strategy": "success_oriented_adaptive", "seed": 20261015, "task-01": [3, 4], "task-02": [6, 7], "task-03": [2, 7]},
+    {"strategy": "success_oriented_adaptive", "seed": 20261016, "task-01": [3, 4], "task-02": [5, 6], "task-03": [2, 8]},
+    {"strategy": "success_oriented_adaptive", "seed": 20261017, "task-01": [4, 6], "task-02": [5, 6], "task-03": [0, 6]}
+  ],
+  "resource_accounting": {
+    "protocol": {
+      "model_calls": 1934,
+      "model_cost_usd": 1.79871438,
+      "input_tokens": 40946877,
+      "output_tokens": 1917899,
+      "sandbox_estimate_cny": 1.879404473
+    },
+    "physical": {
+      "model_calls": 1826,
+      "model_cost_usd": 1.713675972,
+      "input_tokens": 39468773,
+      "output_tokens": 1823094,
+      "sandbox_estimate_cny": 1.776145314249353
+    },
+    "shared_prefix": {
+      "preparations": 9,
+      "physical_calls": 108,
+      "physical_model_cost_usd": 0.085038408,
+      "protocol_charged_calls": 216,
+      "protocol_charged_model_cost_usd": 0.170076816,
+      "saved_calls": 108,
+      "saved_model_cost_usd": 0.085038408
+    },
+    "image_template_other_cloud_cost": null
+  },
+  "adaptive_selection": {
+    "branch": 45,
+    "continue": 9,
+    "task_counts": {"task-01": 14, "task-02": 19, "task-03": 21},
+    "step_counts": {"3": 21, "7": 15, "12": 18},
+    "checkpoint_successes_selections": {
+      "task-01": {"3": [3, 6], "7": [1, 2], "12": [6, 6]},
+      "task-02": {"3": [4, 7], "7": [6, 6], "12": [6, 6]},
+      "task-03": {"3": [1, 8], "7": [1, 7], "12": [2, 6]}
+    },
+    "estimate_source": "logistic_checkpoint_features",
+    "prediction_model_version": "posthoc-prefix-logistic-v1-full-r3-fixed",
+    "all_selected_sample_count": 0,
+    "stop_on_success": false
+  },
+  "configuration": {
+    "model": "deepseek/deepseek-flash",
+    "sampling": {"temperature": 0.7, "max_tokens": 8192},
+    "sandbox_provider": "alibaba-e2b",
+    "checkpoint_steps": [3, 7, 12],
+    "max_actions_per_controller": 18,
+    "max_concurrent_rollouts": 2,
+    "root_action_budget": {"model_calls": 12, "cost_usd": 0.03, "wall_seconds": 1800},
+    "checkpoint_action_budget": {"model_calls": 10, "cost_usd": 0.025, "wall_seconds": 1500}
+  },
+  "materialized_units": [
+    {"unit_id": "root_uniform-seed-20261015", "config_sha256": "fb038a40f25e0f213f02c21e75bdb53cc091edcb1b806e1fcbcf4e3f949a8ec4", "unit_spec_sha256": "0e2f5e6be8fc58f97515495ee9a652071db60935e0ee18ab64288780919a1705"},
+    {"unit_id": "root_uniform-seed-20261016", "config_sha256": "a50037c7ace515c1f6986c86b8144f23fc671a31312cc0f609276aa1e56ceb30", "unit_spec_sha256": "ff9bea13c8be4dca12664cd6e36f3e4ca7914a408fd6056de281997d5c6d4315"},
+    {"unit_id": "root_uniform-seed-20261017", "config_sha256": "6dd6adc0feddb3c0cd6f7785f53ab10b55859fffe8554c0982a6df6c10b9755b", "unit_spec_sha256": "904720ecd60465ae6a03770fac75dee0eebc0d7033a6ba2237da6f3028e63945"},
+    {"unit_id": "fixed_branching-seed-20261015", "config_sha256": "12c76423dfc55e99703901a4a29449df3828754adb66953eb09202bed21bc7d7", "unit_spec_sha256": "f9cafd60ace98755f14a2df3c5c91665a9a0e2f3e1674d1e7864b268d5c3558f"},
+    {"unit_id": "fixed_branching-seed-20261016", "config_sha256": "15c3e9744b23075650dd244d40dd7e533f4cd113223a15a42c7138f76efa8f99", "unit_spec_sha256": "7c7934ae4453cd7c14e66f38970dcf302ff8c1f9b78a96bbee5aa75ae074cea8"},
+    {"unit_id": "fixed_branching-seed-20261017", "config_sha256": "4952b58d7407efebf1a9b830f116c214b87b3f2e60d8200e0e5f04e64c4efdd7", "unit_spec_sha256": "888236799ab6f8d5a978b28a2039eabc2bb1a8c271af539ebf655681d99c3b61"},
+    {"unit_id": "success_oriented_adaptive-seed-20261015", "config_sha256": "40bf5a2eb80145c01c2e7ae367e3bc50aa47b7b18806442695e23936cc9b2732", "unit_spec_sha256": "f4aa2c81df9df3fd48f942688bfbb7ed1854c6e5ad9cde2f2d6d1b072c4ca534"},
+    {"unit_id": "success_oriented_adaptive-seed-20261016", "config_sha256": "b109ba09902129eeaf87eea158a480d7def78e31372e82ca729eb884fe95795b", "unit_spec_sha256": "ae18a8cbf6d507fff537d2f38d29d563e506985d534085c4de5661974d07e85d"},
+    {"unit_id": "success_oriented_adaptive-seed-20261017", "config_sha256": "a3716ff8fec5b7ffa0450f8537b63c392eb67780bcab1796e0397b30cc3e4d3d", "unit_spec_sha256": "97325d3a55d70947f0e9a196c24617973c876ba86dd075cbec680b38b9664a6d"}
+  ],
+  "hashes": {
+    "protocol_sha256": "3c51fe1b45c53e1c73e2dfcf1f8e13e725b703dce27b35e26da7a902e72a8c85",
+    "estimator_sha256": "08b4a54cb0e7eaa27c8ec460120780760dc34df998cd69c7ca0b315851c21375",
+    "estimator_training_tasks_sha256": "53451536a3750a5984438ebb5ad2a3eb469e66155f462233ba0b57921a3bcf09",
+    "formal_evidence_sampling_sha256": "5431414c95acae1ffb7d977f7de60fc0ee96680b92a27dc8cf3a51f36866bd28",
+    "formal_evidence_multitask_sha256": "900f51e9ff98bd63cff4b4a0bd78b3a0e64db4d9b3b5ec23e0720ed7e45d1374",
+    "checkpoint_inventory_sha256": "396843791b058d1f1ea886966bc8e3c1d5a9040e2a7cc9b11d434a7569fd9beb",
+    "suite_sha256": "aabfdc7f977a88e3dd706fe9bf73ab34f16b24ee1034d9c013621b0d0d9a6aa4"
+  },
+  "version_boundary": {
+    "formal_experiment_controller": "pre-7bcf44a; exact runtime Git SHA was not embedded in formal artifacts",
+    "post_experiment_fix_commit": "7bcf44a0d069c13086bfd3e3b0deb8c035435231",
+    "post_experiment_fix": "serialize Adaptive branches per checkpoint while retaining cross-checkpoint concurrency",
+    "post_fix_evidence": "local integration regression verifies verified-reward ingestion, sample_count=1, and controller rescoring",
+    "post_fix_large_scale_comparison_rerun": false
+  },
+  "limitations": [
+    "Three tasks and three seeds do not establish population-level or statistical superiority.",
+    "Adaptive produced only two more successes than Fixed and did not show a clear USD-efficiency advantage.",
+    "Actions are dependent within tasks and checkpoints; 162 actions are not 162 independent task samples.",
+    "All selected formal Adaptive estimates retained sample_count=0 before the scheduling fix.",
+    "The logistic estimator is not established as broadly calibrated.",
+    "Image, template, and other-cloud costs were unavailable.",
+    "No downstream RL policy training or evaluation was performed."
+  ]
+}

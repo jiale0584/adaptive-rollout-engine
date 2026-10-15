@@ -2,6 +2,12 @@
 
 This directory contains two different evidence classes.
 
+## Final Three-Strategy Experiment
+
+`agentic-rl-three-strategy-v1/` is the compact public bundle for the project's primary final result. It contains a machine-readable summary, SVG figure, checksum list, and a local raw-archive index. The authoritative public interpretation is `docs/formal-three-strategy-results.md`.
+
+The large raw archive remains under ignored `runs/agentic-rl-three-strategy-v1/`. It is intentionally not mirrored into Git because it contains trajectories, patches, Sandbox artifacts, and logs. The public index records stable paths and SHA-256 values for the authoritative local report, analysis, manifest, ledger, and summary.
+
 ## Frozen Estimator Inputs
 
 `multitask-prefix-values-002/continuations.jsonl` and `prefix-values-sampling-004-budget-20/continuations.jsonl` are minimized, immutable inputs to `SmoothedEmpiricalBudgetEstimator`. They contain only completed continuation fields used by the frozen allocation policy. Raw trajectories, patches, verifier logs, and local artifact paths remain excluded from Git.
