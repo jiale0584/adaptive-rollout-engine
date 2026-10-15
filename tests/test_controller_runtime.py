@@ -885,6 +885,162 @@ class ControllerRuntimeTest(unittest.TestCase):
             self.assertEqual(result["decisions"][1]["observed_rewards_before"]["candidate"], [0.0])
             self.assertEqual(len(calls), 2)
 
+    def test_adaptive_waits_for_reward_before_rebranching_same_checkpoint(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            checkpoints = []
+            for index in range(2):
+                checkpoint = root / f"checkpoint-{index}"
+                manifest = write_checkpoint(checkpoint)
+                manifest["run_id"] = f"prefix-{index}"
+                manifest["step"] = index + 1
+                (checkpoint / "manifest.json").write_text(json.dumps(manifest))
+                checkpoints.append(checkpoint)
+
+            evidence = root / "evidence"
+            evidence.mkdir()
+            evidence_row = {
+                "schema_version": DATASET_SCHEMA_VERSION,
+                "experiment_id": "history",
+                "task_id": "task",
+                "checkpoint_id": "unrelated",
+                "checkpoint_fingerprint": "unrelated",
+                "branch_id": "branch-000",
+                "attempt": 1,
+                "status": "completed",
+                "model": "model",
+                "sampling_config": {},
+                "budget_config": {
+                    "remaining_api_calls": 1,
+                    "remaining_cost_usd": 0.005,
+                    "remaining_wall_seconds": 10,
+                },
+                "value_reward": 0.0,
+                "incremental": {"api_calls": 1, "cost_usd": 0.001},
+            }
+            (evidence / "continuations.jsonl").write_text(
+                json.dumps(evidence_row) + "\n"
+            )
+
+            lock = threading.Lock()
+            intervals: dict[str, list[list[float]]] = {"first": [], "second": []}
+
+            def continuation(**kwargs):
+                candidate_id = "first" if "first" in kwargs["job_name"] else "second"
+                with lock:
+                    attempt = len(intervals[candidate_id])
+                    interval = [time.monotonic()]
+                    intervals[candidate_id].append(interval)
+                time.sleep(0.12 if candidate_id == "first" and attempt == 0 else 0.03)
+                interval.append(time.monotonic())
+                record = root / f"{candidate_id}-{attempt}.json"
+                record.write_text(
+                    json.dumps(
+                        {
+                            "steps": [
+                                {"source": "agent", "usage": {}},
+                                {"source": "agent", "usage": {}},
+                            ]
+                        }
+                    )
+                )
+                return (
+                    {
+                        "branch_record_path": str(record),
+                        "incremental_calls": 1,
+                        "incremental_cost": 0.001,
+                        "regrade_reward": 1.0,
+                        "final_api_calls": 2,
+                        "termination_reason": "LimitsExceeded",
+                        "patch_sha256": f"{candidate_id}-{attempt}",
+                        "first_effective_modification": None,
+                        "timing": {
+                            "rollout_wall_seconds": 1,
+                            "regrade_wall_seconds": 1,
+                        },
+                    },
+                    root / f"{candidate_id}-{attempt}-rollout",
+                    root / f"{candidate_id}-{attempt}-regrade",
+                )
+
+            config = {
+                "experiment_id": "adaptive-rebranch-test",
+                "output_dir": str(root / "output"),
+                "swebench_root": str(root),
+                "model": "model",
+                "strategy": "adaptive",
+                "strategy_config": {"stop_on_success": False},
+                "total_budget": {
+                    "model_calls": 5,
+                    "cost_usd": 0.021,
+                    "wall_seconds": 40,
+                },
+                "action_budget": {
+                    "model_calls": 1,
+                    "cost_usd": 0.005,
+                    "wall_seconds": 10,
+                },
+                "max_actions": 4,
+                "max_concurrent_rollouts": 2,
+                "max_branches_per_candidate": 2,
+                "max_continuations_per_candidate": 0,
+                "shared_prefix_accounting": "externally_charged",
+                "evidence_sources": [
+                    {"path": str(evidence), "role": "formal_continuation"}
+                ],
+                "candidates": [
+                    {
+                        "candidate_id": candidate_id,
+                        "task_id": "task",
+                        "checkpoint_path": str(checkpoint),
+                    }
+                    for candidate_id, checkpoint in zip(
+                        ("first", "second"), checkpoints
+                    )
+                ],
+            }
+            with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test"}), patch(
+                "adaptive_rollout.controller_runtime.validate_sandbox_provider"
+            ), patch(
+                "adaptive_rollout.controller_runtime.run_checkpoint_continuation",
+                side_effect=continuation,
+            ), patch(
+                "adaptive_rollout.controller_runtime._find_checkpoint",
+                side_effect=RuntimeError("no checkpoint fixture"),
+            ):
+                output = run_controller(config, config_base=root)
+
+            result = json.loads(output.read_text())
+            first_initial = intervals["first"][0]
+            second_initial = intervals["second"][0]
+            self.assertLess(
+                max(first_initial[0], second_initial[0]),
+                min(first_initial[1], second_initial[1]),
+            )
+            for candidate_intervals in intervals.values():
+                self.assertEqual(len(candidate_intervals), 2)
+                self.assertGreaterEqual(
+                    candidate_intervals[1][0], candidate_intervals[0][1]
+                )
+
+            second_decision = result["decisions"][2]
+            self.assertEqual(second_decision["decision"]["candidate_id"], "second")
+            self.assertEqual(second_decision["observed_rewards_before"]["second"], [1.0])
+            self.assertEqual(second_decision["observed_rewards_before"]["first"], [])
+            self.assertEqual(second_decision["decision"]["estimate"]["sample_count"], 1)
+            self.assertEqual(
+                second_decision["decision"]["estimate"]["source"],
+                "exact_checkpoint_budget_with_online_observation",
+            )
+            self.assertEqual(
+                second_decision["decision"]["inputs"]["posterior_mean"],
+                second_decision["decision"]["estimate"]["success_probability"],
+            )
+            self.assertEqual(
+                second_decision["decision"]["inputs"]["cold_start_bonus"], 0.0
+            )
+            self.assertEqual(result["estimator"]["online_observations"], 4)
+
     def test_root_rollouts_share_parallel_budget_infrastructure(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -938,7 +938,10 @@ def run_controller(config: dict[str, Any], *, config_base: Path) -> Path:
                         )
                     )
             elif candidate.original_path is not None and candidate.original_manifest is not None:
-                if candidate.branch_count + active_branches < max_branches:
+                if (
+                    candidate.branch_count + active_branches < max_branches
+                    and (strategy_name != "adaptive" or active_branches == 0)
+                ):
                     option_specs.append(
                         (
                             "branch",
