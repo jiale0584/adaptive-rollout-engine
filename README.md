@@ -101,7 +101,7 @@ See the [concise formal report](docs/formal-three-strategy-results.md), [machine
 
 The 30/54 Adaptive result was produced by the **pre-fix controller**. During the formal run, two branches from one checkpoint could both be launched before the first verified reward returned. Reward ingestion worked, but the sibling decision had already been made, so that reward could not affect it; all selected formal estimates therefore retained `sample_count=0`.
 
-Commit [`7bcf44a`](https://github.com/jiale0584/adaptive-rollout-engine/commit/7bcf44a0d069c13086bfd3e3b0deb8c035435231) fixes the scheduling order:
+Commit [`abfcfc2`](https://github.com/jiale0584/adaptive-rollout-engine/commit/abfcfc2) fixes the scheduling order:
 
 - only one Adaptive `BRANCH` per checkpoint may be in flight;
 - different checkpoints can still execute concurrently;
@@ -134,12 +134,18 @@ The [portfolio case study](docs/portfolio-case-study.md) covers the implementati
 - Secrets are loaded from repository-external environment files and are never part of tracked experiment configs.
 - No paid command is required to inspect the published result.
 
-For local, no-network fixture validation:
+Requires Python **3.11+** and [uv](https://docs.astral.sh/uv/). Install the locked dependencies first (network access is needed unless cached), then run the local fixture tests:
 
 ```bash
 uv sync --frozen
 uv run python -m unittest discover -s tests -v
 ```
+
+The historical raw-usage audit is skipped when its original controller results are absent; the published historical manifest alone is not the raw experiment data. The remaining fixture tests do not require model inference, cloud credentials, or GPU training.
+
+Full cloud reproduction additionally requires the SWE-bench Pro task images and verifier assets, Harbor **0.24.0**, E2B SDK **2.31.0** in the Harbor environment, a configured Sandbox provider, and paid model/Sandbox access. Harbor and provider setup are external to `uv.lock`; see the [integration guide](docs/alibaba-agent-sandbox.md). The published summaries are sufficient to review the results without these services.
+
+Use [`.env.example`](.env.example) as a name-only template for a repository-external `~/secrets.env`; code reads credentials through environment variables. The [publication notes](docs/publication-review.md) describe historical hashes and the reviewed release scope.
 
 ## Historical Research Record
 

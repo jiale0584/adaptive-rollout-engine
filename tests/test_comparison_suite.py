@@ -598,12 +598,26 @@ class ComparisonSuiteTest(unittest.TestCase):
             "fixed_branching-seed-20261009": "55727b8ee0014cbce223a95c50f97bd3a791159fe14f8aa95dc84827ace673fb",
             "fixed_branching-seed-20261010": "59bfe19a4029f6cbe6c6bbe65ca27f7dfc7493ef9bc5a9561810b71272668cb1",
         }
+
+        def local_artifact(recorded_path: str) -> Path:
+            # Historical manifests retain the original machine's absolute paths.
+            parts = Path(recorded_path).parts
+            return historical.joinpath(*parts[parts.index(historical.name) + 1:])
+
+        artifacts = {
+            unit_id: (
+                local_artifact(units[unit_id]["output_dir"]) / "controller_run.json",
+                local_artifact(units[unit_id]["config_path"]),
+            )
+            for unit_id in expected_hashes
+        }
+        if any(not path.is_file() for paths in artifacts.values() for path in paths):
+            self.skipTest("Original controller results/configs are not included in the public evidence")
         totals = {key: 0.0 for key in ("model_calls", "cost_usd", "wall_seconds", "input_tokens", "output_tokens")}
         for unit_id, expected_hash in expected_hashes.items():
-            unit = units[unit_id]
-            result_path = Path(unit["output_dir"]) / "controller_run.json"
+            result_path, config_path = artifacts[unit_id]
             self.assertEqual(hashlib.sha256(result_path.read_bytes()).hexdigest(), expected_hash)
-            config = json.loads(Path(unit["config_path"]).read_text())
+            config = json.loads(config_path.read_text())
             result = validate_completion(
                 result_path, config, allow_soft_cost_overrun=True
             )

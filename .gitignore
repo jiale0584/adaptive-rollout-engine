@@ -35,3 +35,9 @@ artifacts/
 *.tar
 *.tar.gz
 *.zip
+
+# Private storage inventories and local model/training state.
+COLD_STORAGE.md
+*.secrets.env
+*.safetensors
+*.ckpt
